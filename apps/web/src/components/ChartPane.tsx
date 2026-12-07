@@ -4,6 +4,7 @@ import {
   getSymbolInfo,
   renderDrawingsOverlay,
   snapPriceToCandleMagnet,
+  type DrawingObject,
   type DrawingPoint,
   type DrawingToolType
 } from "@velochart/chart-core";
@@ -17,6 +18,8 @@ import {
   registerPaneSnapshot
 } from "../services/marketRuntime.js";
 import { useTerminalStore } from "../store/useTerminalStore.js";
+
+const EMPTY_DRAWINGS: DrawingObject[] = [];
 
 const TWO_POINT_TOOLS: Set<DrawingToolType> = new Set([
   "trendline",
@@ -47,7 +50,7 @@ export function ChartPane({ paneIndex }: { paneIndex: number }) {
   const focusedPane = useTerminalStore((s) => s.focusedPane);
   const drawingTool = useTerminalStore((s) => s.drawingTool);
   const magnetMode = useTerminalStore((s) => s.magnetMode);
-  const drawings = useTerminalStore((s) => s.drawingsBySymbol[symbol] ?? []);
+  const drawings = useTerminalStore((s) => s.drawingsBySymbol[symbol] ?? EMPTY_DRAWINGS);
   const syncCrosshair = useTerminalStore((s) => s.syncOptions.syncCrosshair);
   const replayActive = useTerminalStore((s) => s.replayActive);
   const replayCursor = useTerminalStore((s) => s.replayCursor);
