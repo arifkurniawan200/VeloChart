@@ -5,6 +5,23 @@
 
 ---
 
+## Coba Langsung (Live Demo)
+
+Aplikasi dapat langsung dibuka di browser secara gratis tanpa instalasi:
+
+| Aplikasi | Link Live | Kegunaan |
+| :--- | :--- | :--- |
+| **VeloChart Trading Terminal** | **[Buka VeloChart Terminal →](https://arifkurniawan200.github.io/VeloChart/)** | Multi-chart candlestick (`60–120 FPS`), 27 indikator, Bar Replay + Prop Challenge, VeloScript IDE, Signal Screener, Bot Webhook, & Smart R:R |
+| **Admin Monetization Control Plane** | **[Buka Admin Dashboard →](https://arifkurniawan200.github.io/VeloChart/admin/)** | Ubah Feature Matrix (`Launch Mode ↔ Monetization Mode`), Free VIP Grant, 7d Trial, Per-User Override, Promo & KOL Affiliate |
+
+**Yang bisa langsung dicoba (tanpa login):**
+- Klik **`Binance WS`** di toolbar kanan atas untuk menyalakan feed harga Crypto real-time langsung dari Binance Public WebSocket.
+- Coba **Bar Replay + Prop Challenge**, **Signal Screener** (tab kanan), **VeloScript IDE + EMA Optimizer**, dan **Smart R:R** (`Long/Short R:R` + kalkulasi lot saham BEI).
+- Buka **Admin Control →** dari pojok kanan atas, ubah ke **`Monetization Mode` → Publish Matrix**, lalu ganti profil ke **`Dimas (Free Tier)`** di Status Bar Terminal — perubahan langsung aktif di tab browser yang sama via **Edge Sync (`< 50 ms`)**.
+- Tekan **`Ctrl+K` / `Cmd+K`** untuk Command Palette dan **`Ctrl+Shift+S` / `Cmd+Shift+S`** untuk mengunduh snapshot chart PNG.
+
+---
+
 ## Mengapa VeloChart?
 
 TradingView versi gratis saat ini membatasi trader pada **2 indikator**, **1 chart per tab**, **3 alert tanpa webhook**, **tanpa Bar Replay intraday**, **30 gambar**, dan **iklan**. **VeloChart** dibangun untuk melampaui batasan tersebut:
@@ -76,10 +93,6 @@ cargo run -p velochart-market-gateway
 Setelah berjalan, buka:
 - **Trading Terminal:** `http://localhost:5173` (tekan `Ctrl+K` / `Cmd+K` untuk Command Palette)
 - **Admin Monetization Control Plane:** `http://localhost:5174` (coba ubah **Launch Mode ↔ Monetization Mode** lalu tekan **Publish Matrix to Edge Cache** — perubahan langsung aktif di Terminal dalam `< 2 detik`!)
-
-**Live Demo (Gratis 24/7 via GitHub Pages + Edge Sync):**
-- **Trading Terminal:** https://arifkurniawan200.github.io/VeloChart/
-- **Admin Control Plane:** https://arifkurniawan200.github.io/VeloChart/admin/
 
 ---
 
