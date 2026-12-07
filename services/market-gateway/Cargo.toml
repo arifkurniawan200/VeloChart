@@ -1,0 +1,17 @@
+[package]
+name = "velochart-market-gateway"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Rust + Axum 0.8 + Tokio WebSocket multiplexer and normalized market feed gateway"
+
+[dependencies]
+axum = { workspace = true }
+futures-util = { workspace = true }
+rmp-serde = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tower-http = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

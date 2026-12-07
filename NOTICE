@@ -1,0 +1,7 @@
+VeloChart
+Copyright 2026 VeloChart Contributors
+
+This product includes software developed by TradingView, Inc. (https://www.tradingview.com/).
+Specifically, `@velochart/chart-core` embeds TradingView Lightweight Charts™ (v5),
+licensed under the Apache License, Version 2.0:
+https://github.com/tradingview/lightweight-charts/blob/master/LICENSE

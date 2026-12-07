@@ -1,0 +1,24 @@
+{
+  "name": "velochart",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel --if-present dev",
+    "dev:web": "pnpm --filter @velochart/web dev",
+    "dev:admin": "pnpm --filter @velochart/admin dev",
+    "dev:api": "pnpm --filter @velochart/core-api dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "test:rust": "cargo test --workspace",
+    "turbo:build": "turbo run build",
+    "clean": "pnpm -r --if-present clean && rm -rf node_modules/.cache"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "turbo": "^2.11.14",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

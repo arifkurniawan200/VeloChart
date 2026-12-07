@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeloChart Admin — Monetization, VIP Grants &amp; Feature Control Plane</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #0B0E14;
+      --bg-panel: #11151E;
+      --bg-elevated: #171C28;
+      --bg-hover: #1E2536;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --azure: #3B82F6;
+      --azure-soft: rgba(59, 130, 246, 0.16);
+      --emerald: #10B981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --rose: #EF4444;
+      --rose-soft: rgba(239, 68, 68, 0.15);
+      --font-sans: "Plus Jakarta Sans", -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.5;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--azure);
+      outline-offset: 2px;
+    }
+
+    .admin-shell {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .brand-glyph {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--azure);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .env-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--emerald-soft);
+      color: #6EE7B7;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+
+    .nav-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    .nav-btn[aria-current="page"] {
+      background: var(--azure-soft);
+      border-color: rgba(59, 130, 246, 0.4);
+      color: #93C5FD;
+    }
+
+    .back-link {
+      margin-top: auto;
+      text-decoration: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 12.5px;
+      text-align: center;
+    }
+
+    .back-link:hover { border-color: var(--azure); }
+
+    /* Main Content */
+    .main {
+      padding: 24px 30px 44px;
+      max-width: 1320px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 2.8vw, 30px);
+      letter-spacing: -0.025em;
+    }
+
+    .btn-primary {
+      padding: 9px 16px;
+      border-radius: 8px;
+      border: none;
+      background: var(--azure);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: filter 140ms var(--ease-out), transform 110ms var(--ease-out);
+    }
+
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-subtle {
+      padding: 6px 11px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .btn-subtle:hover { border-color: var(--azure); }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .kpi-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kpi-lbl { font-size: 12px; color: var(--text-secondary); }
+    .kpi-val { font-family: var(--font-mono); font-size: 24px; font-weight: 700; }
+    .kpi-sub { font-family: var(--font-mono); font-size: 11px; color: var(--emerald); }
+
+    /* Panels & Tables */
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .view-section { display: none; flex-direction: column; gap: 18px; }
+    .view-section.active { display: flex; }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 680px;
+    }
+
+    th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    /* Switch & Inline Inputs */
+    .switch {
+      width: 38px;
+      height: 21px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      position: relative;
+      cursor: pointer;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+    }
+
+    .switch[aria-checked="true"] {
+      background: var(--emerald-soft);
+      border-color: var(--emerald);
+    }
+
+    .switch[aria-checked="true"]::after {
+      transform: translateX(17px);
+      background: var(--emerald);
+    }
+
+    .num-input {
+      width: 84px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .b-free { background: rgba(148, 163, 184, 0.14); color: #CBD5E1; }
+    .b-paid { background: var(--azure-soft); color: #93C5FD; }
+    .b-vip { background: var(--emerald-soft); color: #6EE7B7; }
+    .b-ovr { background: var(--amber-soft); color: #FCD34D; }
+    .b-ban { background: var(--rose-soft); color: #FCA5A5; }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .input-ctrl {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      font-size: 13px;
+    }
+
+    .pill-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-pill {
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .filter-pill[aria-pressed="true"] {
+      background: var(--azure-soft);
+      border-color: var(--azure);
+      color: #93C5FD;
+    }
+
+    /* Slide-Over Entitlement Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 11, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      justify-content: flex-end;
+      z-index: 80;
+    }
+
+    .drawer-backdrop.open { display: flex; }
+
+    .drawer {
+      width: 100%;
+      max-width: 470px;
+      height: 100%;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border-strong);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .drawer-box {
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .json-preview {
+      margin: 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #93C5FD;
+      overflow-x: auto;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      background: var(--emerald);
+      color: #052e16;
+      font-weight: 700;
+      font-size: 13px;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+      z-index: 90;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 960px) {
+      .admin-shell { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 560px) {
+      .main { padding: 16px; }
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="sidebar" aria-label="Admin sections">
+      <div class="brand">
+        <div class="brand-left">
+          <span class="brand-glyph" aria-hidden="true">V</span>
+          <span>VeloChart Admin</span>
+        </div>
+        <span class="env-badge">LIVE</span>
+      </div>
+
+      <nav class="nav-list" aria-label="Control plane modules">
+        <button class="nav-btn" type="button" data-view="matrix" aria-current="page">
+          <span>Feature Matrix &amp; Plans</span>
+          <span class="mono" style="font-size:11px;">3</span>
+        </button>
+        <button class="nav-btn" type="button" data-view="users">
+          <span>Users, VIP &amp; Overrides</span>
+          <span class="mono" style="font-size:11px;" id="navUserCount">6</span>
+        </button>
+        <button class="nav-btn" type="button" data-view="promos">
+          <span>Promo Codes &amp; Discounts</span>
+          <span class="mono" style="font-size:11px;" id="navPromoCount">3</span>
+        </button>
+        <button class="nav-btn" type="button" data-view="audit">
+          <span>Entitlement Audit Log</span>
+          <span class="mono" style="font-size:11px;" id="navAuditCount">3</span>
+        </button>
+      </nav>
+
+      <a class="back-link" href="./trading-terminal.html">← Open Trading Terminal</a>
+    </aside>
+
+    <main class="main">
+      <header class="header">
+        <div>
+          <div class="mono" style="font-size:11px; color:#93C5FD; margin-bottom:4px;">DYNAMIC ENTITLEMENT CONTROL PLANE · REDIS SYNC</div>
+          <h1 id="viewTitle">Feature Matrix &amp; Pricing Plans</h1>
+        </div>
+        <button class="btn-primary" id="publishBtn" type="button">Publish Matrix to Edge Cache</button>
+      </header>
+
+      <!-- Live KPI Strip -->
+      <section class="kpi-grid" aria-label="Monetization metrics">
+        <article class="kpi-card">
+          <span class="kpi-lbl">Monthly Recurring Revenue</span>
+          <span class="kpi-val" id="kpiMrr">$14,820</span>
+          <span class="kpi-sub">Midtrans QRIS + Stripe active</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-lbl">Paid Subscribers</span>
+          <span class="kpi-val" id="kpiPaid">842</span>
+          <span class="kpi-sub">Pro $12 · Elite $29</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-lbl">Comped VIP Users (Free)</span>
+          <span class="kpi-val" id="kpiVip">2</span>
+          <span class="kpi-sub">100% free via Admin Grant</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-lbl">Active Per-User Overrides</span>
+          <span class="kpi-val" id="kpiOverrides">2</span>
+          <span class="kpi-sub">Priority: Override &gt; VIP &gt; Plan</span>
+        </article>
+      </section>
+
+      <!-- VIEW 1: Feature Matrix & Plans -->
+      <section class="view-section active" id="view-matrix">
+        <div class="panel">
+          <div class="filter-row">
+            <div>
+              <strong>Dynamic Plan Feature Matrix</strong>
+              <div style="font-size:12px; color:var(--text-secondary);">Ubah nilai limit atau toggle fitur mana yang gratis vs berbayar tanpa deploy ulang aplikasi.</div>
+            </div>
+            <span class="mono" style="font-size:11px; color:var(--text-muted);">-1 = Unlimited</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Feature Key</th>
+                  <th>Free ($0)</th>
+                  <th>Pro ($12 / mo)</th>
+                  <th>Elite ($29 / mo)</th>
+                </tr>
+              </thead>
+              <tbody id="matrixBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: Users, Comped VIP & Per-User Overrides -->
+      <section class="view-section" id="view-users">
+        <div class="panel">
+          <div class="filter-row">
+            <input id="userSearch" class="input-ctrl" type="search" placeholder="Search trader name or email…" style="min-width:240px;" />
+            <div class="pill-group" role="group" aria-label="Filter users">
+              <button class="filter-pill" type="button" data-ufilter="all" aria-pressed="true">All</button>
+              <button class="filter-pill" type="button" data-ufilter="paid" aria-pressed="false">Paid</button>
+              <button class="filter-pill" type="button" data-ufilter="vip" aria-pressed="false">Free VIP</button>
+              <button class="filter-pill" type="button" data-ufilter="override" aria-pressed="false">Has Override</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Base Plan</th>
+                  <th>Grant / Discount</th>
+                  <th>Per-User Override</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="usersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: Promo Codes & Discounts -->
+      <section class="view-section" id="view-promos">
+        <div class="panel">
+          <strong>Create Promo Code</strong>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+            <input id="promoCodeInput" class="input-ctrl mono" type="text" placeholder="CODE (e.g. IDX50)" style="width:160px; text-transform:uppercase;" />
+            <input id="promoPctInput" class="input-ctrl mono" type="number" min="5" max="100" value="30" style="width:100px;" />
+            <span class="mono" style="color:var(--text-secondary);">% OFF</span>
+            <input id="promoMaxInput" class="input-ctrl mono" type="number" min="1" max="5000" value="100" style="width:110px;" />
+            <span class="mono" style="color:var(--text-secondary);">max uses</span>
+            <button class="btn-primary" id="createPromoBtn" type="button">+ Create Coupon</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Coupon Code</th>
+                  <th>Discount</th>
+                  <th>Redemptions</th>
+                  <th>Target Plan</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="promosBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: Audit Log -->
+      <section class="view-section" id="view-audit">
+        <div class="panel">
+          <strong>Immutable Entitlement Audit Log</strong>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Admin</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="auditBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- User Entitlement Slide-Over Drawer -->
+  <div class="drawer-backdrop" id="userDrawerBackdrop" role="dialog" aria-modal="true" aria-labelledby="drawerUserName">
+    <div class="drawer">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div class="mono" style="font-size:11px; color:#93C5FD;">USER ENTITLEMENT OVERRIDE</div>
+          <h2 id="drawerUserName" style="margin:2px 0 0; font-size:20px;">Trader</h2>
+        </div>
+        <button class="btn-subtle" id="closeDrawerBtn" type="button">✕ Close</button>
+      </div>
+
+      <div class="drawer-box">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <strong>Grant Free VIP (Comped)</strong>
+            <div style="font-size:12px; color:var(--text-secondary);">Berikan akses berbayar 100% gratis</div>
+          </div>
+          <button class="switch" id="drawerVipSwitch" type="button" role="switch" aria-checked="false" aria-label="Toggle Free VIP Grant"></button>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div>
+            <label style="font-size:11px; color:var(--text-secondary);">VIP Tier</label>
+            <select id="drawerVipTier" class="input-ctrl" style="width:100%;">
+              <option value="pro">Pro ($12 value)</option>
+              <option value="elite">Elite ($29 value)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11px; color:var(--text-secondary);">Expiry</label>
+            <select id="drawerVipExpiry" class="input-ctrl" style="width:100%;">
+              <option value="Lifetime">Lifetime</option>
+              <option value="30 Days">30 Days</option>
+              <option value="90 Days">90 Days</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-box">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>Personal Discount (%)</strong>
+          <span class="mono" id="drawerDiscVal" style="color:var(--amber);">0%</span>
+        </div>
+        <input id="drawerDiscSlider" type="range" min="0" max="100" step="5" value="0" />
+      </div>
+
+      <div class="drawer-box">
+        <strong>Per-User Feature Overrides</strong>
+        <div style="font-size:12px; color:var(--text-secondary);">Override mengalahkan Plan maupun VIP (bisa upgrade atau batasi user).</div>
+        <label style="font-size:12px;">Max Indicators Override (-2 = inherit, -1 = unlimited, 1..50 = cap)</label>
+        <input id="drawerOvrInd" class="input-ctrl mono" type="number" min="-2" max="100" value="-2" />
+        <label style="font-size:12px;">IDX Real-Time Feed Override</label>
+        <select id="drawerOvrIdx" class="input-ctrl">
+          <option value="inherit">Inherit from Plan / VIP</option>
+          <option value="true">Force Enable (Grant)</option>
+          <option value="false">Force Disable (Restrict)</option>
+        </select>
+        <label style="font-size:12px;">Reason Note</label>
+        <input id="drawerReason" class="input-ctrl" type="text" placeholder="e.g. Community Beta Tester / Partner" />
+      </div>
+
+      <div>
+        <div class="mono" style="font-size:11px; color:var(--text-secondary); margin-bottom:6px;">RESOLVED EFFECTIVE ENTITLEMENTS (LIVE PREVIEW)</div>
+        <pre class="json-preview" id="drawerJsonPreview"></pre>
+      </div>
+
+      <button class="btn-primary" id="saveDrawerBtn" type="button" style="width:100%; padding:11px;">Save User Access &amp; Push to Redis</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const FEATURES = [
+        { key: "max_indicators_per_chart", label: "Max Indicators / Chart", type: "int", free: 5, pro: 25, elite: -1 },
+        { key: "max_charts_per_layout", label: "Charts per Layout", type: "int", free: 2, pro: 4, elite: 8 },
+        { key: "intraday_bar_replay", label: "Intraday Bar Replay (1m+)", type: "bool", free: false, pro: true, elite: true },
+        { key: "webhooks_enabled", label: "Telegram / Discord / JSON Webhooks", type: "bool", free: false, pro: true, elite: true },
+        { key: "idx_realtime_feed", label: "IDX Real-Time Feed (BEI)", type: "bool", free: false, pro: false, elite: true },
+        { key: "custom_scripts_enabled", label: "VeloScript IDE & Backtester", type: "bool", free: true, pro: true, elite: true },
+        { key: "ads_disabled", label: "Zero Ads Experience", type: "bool", free: false, pro: true, elite: true }
+      ];
+
+      const USERS = [
+        { id: "u1", name: "Raka Pratama", email: "raka@indoquant.id", plan: "free", vip: true, vipTier: "elite", vipExp: "Lifetime", disc: 0, ovrInd: -2, ovrIdx: "inherit", reason: "Founding Community Mod" },
+        { id: "u2", name: "Nadia Kusuma", email: "nadia@alpha.co", plan: "pro", vip: false, vipTier: "pro", vipExp: "30 Days", disc: 50, ovrInd: -1, ovrIdx: "true", reason: "Early Bird 50% + IDX Beta" },
+        { id: "u3", name: "Dimas Wijaya", email: "dimas.fx@gmail.com", plan: "free", vip: false, vipTier: "pro", vipExp: "30 Days", disc: 0, ovrInd: -2, ovrIdx: "inherit", reason: "" },
+        { id: "u4", name: "Sinta Maharani", email: "sinta@tradecraft.id", plan: "elite", vip: false, vipTier: "elite", vipExp: "Lifetime", disc: 20, ovrInd: -2, ovrIdx: "inherit", reason: "Annual Cohort Discount" },
+        { id: "u5", name: "Kevin Tan", email: "kevin@scalp.io", plan: "free", vip: true, vipTier: "pro", vipExp: "90 Days", disc: 0, ovrInd: -2, ovrIdx: "inherit", reason: "Content Creator Partner" },
+        { id: "u6", name: "Bima Saputra", email: "bima@bot.dev", plan: "free", vip: false, vipTier: "pro", vipExp: "30 Days", disc: 0, ovrInd: 1, ovrIdx: "false", reason: "Rate-limit abuse restriction" }
+      ];
+
+      const PROMOS = [
+        { code: "EARLYBIRD50", pct: 50, used: 142, max: 200, plan: "Pro / Elite", active: true },
+        { code: "IDXTRADER25", pct: 25, used: 68, max: 500, plan: "Elite", active: true },
+        { code: "LAUNCHFREE", pct: 100, used: 50, max: 50, plan: "Pro (30d)", active: false }
+      ];
+
+      const AUDIT = [
+        { time: "06:34 UTC", admin: "owner@velochart", action: "VIP_GRANTED", target: "raka@indoquant.id", detail: "Elite Lifetime (100% Free)" },
+        { time: "06:18 UTC", admin: "owner@velochart", action: "OVERRIDE_SET", target: "bima@bot.dev", detail: "max_indicators_per_chart = 1 (Abuse cap)" },
+        { time: "05:50 UTC", admin: "owner@velochart", action: "MATRIX_PUBLISHED", target: "all_plans", detail: "Synced Free=5 indicators to Redis" }
+      ];
+
+      let userFilter = "all";
+      let activeUserId = null;
+
+      function showToast(msg) {
+        const t = document.getElementById("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        setTimeout(() => t.classList.remove("show"), 2200);
+      }
+
+      function addAudit(action, target, detail) {
+        const now = new Date().toISOString().slice(11, 16) + " UTC";
+        AUDIT.unshift({ time: now, admin: "owner@velochart", action, target, detail });
+        document.getElementById("navAuditCount").textContent = AUDIT.length;
+        renderAudit();
+      }
+
+      function updateKpis() {
+        const vipCount = USERS.filter((u) => u.vip).length;
+        const ovrCount = USERS.filter((u) => u.ovrInd !== -2 || u.ovrIdx !== "inherit").length;
+        document.getElementById("kpiVip").textContent = vipCount;
+        document.getElementById("kpiOverrides").textContent = ovrCount;
+      }
+
+      function renderMatrix() {
+        const tbody = document.getElementById("matrixBody");
+        tbody.innerHTML = FEATURES.map((f, idx) => {
+          function cell(tier) {
+            const val = f[tier];
+            if (f.type === "bool") {
+              return `<button class="switch" type="button" role="switch" aria-checked="${val}" data-m-idx="${idx}" data-m-tier="${tier}" aria-label="${f.label} for ${tier}"></button>`;
+            }
+            return `<input class="num-input" type="number" min="-1" max="500" value="${val}" data-m-idx="${idx}" data-m-tier="${tier}" />`;
+          }
+          return `
+            <tr>
+              <td>
+                <strong>${f.label}</strong>
+                <div class="mono" style="font-size:11px; color:var(--text-muted);">${f.key}</div>
+              </td>
+              <td>${cell("free")}</td>
+              <td>${cell("pro")}</td>
+              <td>${cell("elite")}</td>
+            </tr>`;
+        }).join("");
+
+        tbody.querySelectorAll("button.switch").forEach((sw) => {
+          sw.addEventListener("click", () => {
+            const f = FEATURES[Number(sw.dataset.mIdx)];
+            const tier = sw.dataset.mTier;
+            f[tier] = !f[tier];
+            sw.setAttribute("aria-checked", String(f[tier]));
+          });
+        });
+
+        tbody.querySelectorAll("input.num-input").forEach((inp) => {
+          inp.addEventListener("change", () => {
+            const f = FEATURES[Number(inp.dataset.mIdx)];
+            f[inp.dataset.mTier] = parseInt(inp.value || "0", 10);
+          });
+        });
+      }
+
+      function resolveUserEntitlements(u) {
+        const effectiveTier = u.vip ? u.vipTier : u.plan;
+        const map = {};
+        FEATURES.forEach((f) => { map[f.key] = f[effectiveTier]; });
+        if (u.ovrInd !== -2) map.max_indicators_per_chart = u.ovrInd;
+        if (u.ovrIdx !== "inherit") map.idx_realtime_feed = u.ovrIdx === "true";
+        return {
+          user: u.email,
+          effective_tier: effectiveTier,
+          grant_type: u.vip ? "comped_vip_free" : (u.plan === "free" ? "free" : "paid"),
+          discount_pct: u.disc,
+          entitlements: map
+        };
+      }
+
+      function renderUsers() {
+        const q = document.getElementById("userSearch").value.trim().toLowerCase();
+        const rows = USERS.filter((u) => {
+          const matchQ = !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+          const hasOvr = u.ovrInd !== -2 || u.ovrIdx !== "inherit";
+          const matchF =
+            userFilter === "all" ||
+            (userFilter === "paid" && u.plan !== "free" && !u.vip) ||
+            (userFilter === "vip" && u.vip) ||
+            (userFilter === "override" && hasOvr);
+          return matchQ && matchF;
+        });
+
+        document.getElementById("usersBody").innerHTML = rows.map((u) => {
+          const planBadge = u.plan === "free" ? `<span class="badge b-free">Free</span>` : `<span class="badge b-paid">${u.plan.toUpperCase()}</span>`;
+          const grantCol = u.vip
+            ? `<span class="badge b-vip">VIP ${u.vipTier.toUpperCase()} · ${u.vipExp}</span>`
+            : (u.disc > 0 ? `<span class="badge b-ovr">${u.disc}% OFF</span>` : `<span style="color:var(--text-muted);">None</span>`);
+          const ovrParts = [];
+          if (u.ovrInd !== -2) ovrParts.push(`ind=${u.ovrInd === -1 ? "∞" : u.ovrInd}`);
+          if (u.ovrIdx !== "inherit") ovrParts.push(`idx=${u.ovrIdx}`);
+          const ovrCol = ovrParts.length
+            ? `<span class="badge ${u.ovrInd === 1 ? "b-ban" : "b-ovr"}">${ovrParts.join(", ")}</span>`
+            : `<span style="color:var(--text-muted);">Inherit</span>`;
+
+          return `
+            <tr>
+              <td>
+                <strong>${u.name}</strong>
+                <div class="mono" style="font-size:11px; color:var(--text-muted);">${u.email}</div>
+              </td>
+              <td>${planBadge}</td>
+              <td>${grantCol}</td>
+              <td>${ovrCol}</td>
+              <td><button class="btn-subtle" type="button" data-manage="${u.id}">Manage Access</button></td>
+            </tr>`;
+        }).join("");
+
+        document.querySelectorAll("[data-manage]").forEach((btn) => {
+          btn.addEventListener("click", () => openUserDrawer(btn.dataset.manage));
+        });
+      }
+
+      function updateDrawerPreview() {
+        const u = USERS.find((x) => x.id === activeUserId);
+        if (!u) return;
+        const draft = {
+          ...u,
+          vip: document.getElementById("drawerVipSwitch").getAttribute("aria-checked") === "true",
+          vipTier: document.getElementById("drawerVipTier").value,
+          vipExp: document.getElementById("drawerVipExpiry").value,
+          disc: parseInt(document.getElementById("drawerDiscSlider").value, 10),
+          ovrInd: parseInt(document.getElementById("drawerOvrInd").value || "-2", 10),
+          ovrIdx: document.getElementById("drawerOvrIdx").value
+        };
+        document.getElementById("drawerDiscVal").textContent = draft.disc + "%";
+        document.getElementById("drawerJsonPreview").textContent = JSON.stringify(resolveUserEntitlements(draft), null, 2);
+      }
+
+      function openUserDrawer(uid) {
+        activeUserId = uid;
+        const u = USERS.find((x) => x.id === uid);
+        document.getElementById("drawerUserName").textContent = `${u.name} (${u.email})`;
+        document.getElementById("drawerVipSwitch").setAttribute("aria-checked", String(u.vip));
+        document.getElementById("drawerVipTier").value = u.vipTier;
+        document.getElementById("drawerVipExpiry").value = u.vipExp;
+        document.getElementById("drawerDiscSlider").value = u.disc;
+        document.getElementById("drawerOvrInd").value = u.ovrInd;
+        document.getElementById("drawerOvrIdx").value = u.ovrIdx;
+        document.getElementById("drawerReason").value = u.reason;
+        updateDrawerPreview();
+        document.getElementById("userDrawerBackdrop").classList.add("open");
+      }
+
+      function renderPromos() {
+        document.getElementById("navPromoCount").textContent = PROMOS.length;
+        document.getElementById("promosBody").innerHTML = PROMOS.map((p, idx) => `
+          <tr>
+            <td class="mono"><strong>${p.code}</strong></td>
+            <td class="mono">${p.pct}% OFF</td>
+            <td class="mono">${p.used} / ${p.max}</td>
+            <td>${p.plan}</td>
+            <td>
+              <button class="switch" type="button" role="switch" aria-checked="${p.active}" data-pidx="${idx}" aria-label="Toggle ${p.code}"></button>
+            </td>
+          </tr>`).join("");
+
+        document.querySelectorAll("[data-pidx]").forEach((sw) => {
+          sw.addEventListener("click", () => {
+            const p = PROMOS[Number(sw.dataset.pidx)];
+            p.active = !p.active;
+            sw.setAttribute("aria-checked", String(p.active));
+            addAudit("PROMO_TOGGLED", p.code, `is_active = ${p.active}`);
+          });
+        });
+      }
+
+      function renderAudit() {
+        document.getElementById("auditBody").innerHTML = AUDIT.map((a) => `
+          <tr>
+            <td class="mono">${a.time}</td>
+            <td class="mono">${a.admin}</td>
+            <td><span class="badge b-paid">${a.action}</span></td>
+            <td class="mono">${a.target}</td>
+            <td>${a.detail}</td>
+          </tr>`).join("");
+      }
+
+      // Navigation bindings
+      const TITLES = {
+        matrix: "Feature Matrix & Pricing Plans",
+        users: "Users, Free VIP Grants & Overrides",
+        promos: "Promo Codes & Personal Discounts",
+        audit: "Immutable Entitlement Audit Log"
+      };
+
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const v = btn.dataset.view;
+          document.querySelectorAll(".nav-btn").forEach((b) => b.removeAttribute("aria-current"));
+          btn.setAttribute("aria-current", "page");
+          document.querySelectorAll(".view-section").forEach((s) => s.classList.remove("active"));
+          document.getElementById(`view-${v}`).classList.add("active");
+          document.getElementById("viewTitle").textContent = TITLES[v];
+        });
+      });
+
+      document.getElementById("publishBtn").addEventListener("click", () => {
+        addAudit("MATRIX_PUBLISHED", "all_plans", "Invalidated Redis cache & pushed live WS update");
+        showToast("Published feature matrix to Edge Redis!");
+      });
+
+      document.getElementById("userSearch").addEventListener("input", renderUsers);
+      document.querySelectorAll("[data-ufilter]").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          document.querySelectorAll("[data-ufilter]").forEach((p) => p.setAttribute("aria-pressed", "false"));
+          pill.setAttribute("aria-pressed", "true");
+          userFilter = pill.dataset.ufilter;
+          renderUsers();
+        });
+      });
+
+      // Drawer live bindings
+      document.getElementById("drawerVipSwitch").addEventListener("click", (e) => {
+        const next = e.currentTarget.getAttribute("aria-checked") !== "true";
+        e.currentTarget.setAttribute("aria-checked", String(next));
+        updateDrawerPreview();
+      });
+      ["drawerVipTier", "drawerVipExpiry", "drawerDiscSlider", "drawerOvrInd", "drawerOvrIdx"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", updateDrawerPreview);
+      });
+
+      document.getElementById("closeDrawerBtn").addEventListener("click", () => {
+        document.getElementById("userDrawerBackdrop").classList.remove("open");
+      });
+      document.getElementById("userDrawerBackdrop").addEventListener("click", (e) => {
+        if (e.target.id === "userDrawerBackdrop") e.currentTarget.classList.remove("open");
+      });
+
+      document.getElementById("saveDrawerBtn").addEventListener("click", () => {
+        const u = USERS.find((x) => x.id === activeUserId);
+        u.vip = document.getElementById("drawerVipSwitch").getAttribute("aria-checked") === "true";
+        u.vipTier = document.getElementById("drawerVipTier").value;
+        u.vipExp = document.getElementById("drawerVipExpiry").value;
+        u.disc = parseInt(document.getElementById("drawerDiscSlider").value, 10);
+        u.ovrInd = parseInt(document.getElementById("drawerOvrInd").value || "-2", 10);
+        u.ovrIdx = document.getElementById("drawerOvrIdx").value;
+        u.reason = document.getElementById("drawerReason").value;
+
+        document.getElementById("userDrawerBackdrop").classList.remove("open");
+        updateKpis();
+        renderUsers();
+        addAudit("USER_ENTITLEMENT_SAVED", u.email, `vip=${u.vip}(${u.vipTier}), disc=${u.disc}%, ovrInd=${u.ovrInd}`);
+        showToast(`Saved entitlements for ${u.name}`);
+      });
+
+      document.getElementById("createPromoBtn").addEventListener("click", () => {
+        const code = document.getElementById("promoCodeInput").value.trim().toUpperCase();
+        const pct = parseInt(document.getElementById("promoPctInput").value || "20", 10);
+        const max = parseInt(document.getElementById("promoMaxInput").value || "100", 10);
+        if (!code) return;
+        PROMOS.unshift({ code, pct, used: 0, max, plan: "Pro / Elite", active: true });
+        document.getElementById("promoCodeInput").value = "";
+        renderPromos();
+        addAudit("PROMO_CREATED", code, `${pct}% off, max ${max} uses`);
+        showToast(`Created promo ${code}`);
+      });
+
+      updateKpis();
+      renderMatrix();
+      renderUsers();
+      renderPromos();
+      renderAudit();
+    })();
+  </script>
+</body>
+</html>

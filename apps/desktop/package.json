@@ -1,0 +1,11 @@
+{
+  "name": "@velochart/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev:tauri": "cargo tauri dev",
+    "build:tauri": "cargo tauri build",
+    "build": "echo 'Desktop native bundle builds via cargo tauri build on target OS'",
+    "typecheck": "echo 'Desktop wrapper delegates UI typecheck to @velochart/web'"
+  }
+}

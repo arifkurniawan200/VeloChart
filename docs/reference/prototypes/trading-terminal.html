@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeloChart Terminal — High-Speed Multi-Asset Charting</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #0B0E14;
+      --bg-panel: #11151E;
+      --bg-elevated: #171C28;
+      --bg-hover: #1E2536;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --bull: #10B981;
+      --bull-soft: rgba(16, 185, 129, 0.16);
+      --bear: #EF4444;
+      --bear-soft: rgba(239, 68, 68, 0.16);
+      --azure: #3B82F6;
+      --azure-soft: rgba(59, 130, 246, 0.16);
+      --amber: #F59E0B;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--azure);
+      outline-offset: 2px;
+    }
+
+    .terminal-shell {
+      display: grid;
+      grid-template-rows: 46px minmax(0, 1fr) 26px;
+      height: 100vh;
+      min-height: 620px;
+    }
+
+    /* Top Toolbar */
+    .top-bar {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .top-bar::-webkit-scrollbar { display: none; }
+
+    .bar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px 4px 6px;
+      border-radius: 7px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-mark {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      background: var(--azure);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .v-sep {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+
+    .symbol-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .symbol-btn:hover { border-color: var(--azure); }
+
+    .kbd-hint {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .tf-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .tb-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+    }
+
+    .tb-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .tb-btn[aria-pressed="true"],
+    .tb-btn.active {
+      background: var(--azure-soft);
+      border-color: rgba(59, 130, 246, 0.4);
+      color: #93C5FD;
+    }
+
+    .tb-btn--custom {
+      color: var(--amber);
+    }
+
+    .badge-count {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--azure);
+      color: #fff;
+    }
+
+    .admin-link {
+      text-decoration: none;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6EE7B7;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .admin-link:hover { filter: brightness(1.1); }
+
+    /* Main Workspace Grid */
+    .workspace-body {
+      display: grid;
+      grid-template-columns: 46px minmax(0, 1fr) 296px;
+      min-height: 0;
+    }
+
+    /* Left Drawing Toolbar */
+    .draw-rail {
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      padding: 8px 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tool-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+    }
+
+    .tool-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .tool-btn[aria-pressed="true"] {
+      background: var(--azure-soft);
+      border-color: rgba(59, 130, 246, 0.45);
+      color: #93C5FD;
+    }
+
+    /* Center Chart Stage */
+    .chart-region {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--bg-canvas);
+      position: relative;
+    }
+
+    .chart-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      gap: 2px;
+      background: var(--border);
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+    }
+
+    .chart-grid.layout-2x1 {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr;
+    }
+
+    .chart-grid.layout-2x2 {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+
+    .chart-pane {
+      position: relative;
+      background: var(--bg-canvas);
+      overflow: hidden;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .chart-pane.focused {
+      box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.45);
+    }
+
+    .chart-pane canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    .ohlcv-hud {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      right: 68px;
+      pointer-events: none;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      z-index: 4;
+    }
+
+    .hud-sym {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .hud-ohlc {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      gap: 8px;
+    }
+
+    .hud-inds {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+    }
+
+    .ind-tag {
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(17, 21, 30, 0.82);
+      border: 1px solid var(--border);
+    }
+
+    /* Bar Replay + Paper Trading Floating Bar */
+    .replay-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--bg-elevated);
+      border-top: 1px solid rgba(59, 130, 246, 0.35);
+      font-size: 12px;
+    }
+
+    .replay-bar.visible { display: flex; }
+
+    .paper-btn {
+      border: none;
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+
+    .btn-buy { background: var(--bull); color: #052e16; }
+    .btn-sell { background: var(--bear); color: #fff; }
+    .btn-flat { background: var(--bg-panel); border: 1px solid var(--border-strong); color: var(--text-primary); }
+
+    /* Right Watchlist & Order Book Panel */
+    .right-rail {
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: grid;
+      grid-template-rows: minmax(0, 1.25fr) minmax(0, 0.9fr);
+      min-height: 0;
+    }
+
+    .rail-section {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .rail-section:last-child { border-bottom: none; }
+
+    .rail-head {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .rail-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+    }
+
+    .market-tabs {
+      display: flex;
+      gap: 3px;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+
+    .mkt-tab {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+
+    .mkt-tab[aria-pressed="true"] {
+      background: var(--bg-elevated);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .watchlist-scroll, .sub-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 6px;
+    }
+
+    .wl-row {
+      width: 100%;
+      border: none;
+      background: transparent;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .wl-row:hover { background: var(--bg-hover); }
+    .wl-row[aria-current="true"] { background: var(--azure-soft); }
+
+    .wl-sym { font-weight: 700; font-size: 12.5px; }
+    .wl-mkt { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); }
+    .wl-price { font-family: var(--font-mono); font-size: 12px; text-align: right; }
+    .wl-chg {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      min-width: 56px;
+      text-align: right;
+    }
+    .chg-up { background: var(--bull-soft); color: #34D399; }
+    .chg-dn { background: var(--bear-soft); color: #FCA5A5; }
+
+    /* Bottom Status Bar */
+    .status-bar {
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+
+    .dot-live {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--bull);
+      margin-right: 6px;
+    }
+
+    /* Modals (Indicators, Alerts, Cmd+K) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 11, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 80;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 480px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 68vh;
+      overflow-y: auto;
+    }
+
+    .ind-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .ind-item[aria-pressed="true"] {
+      border-color: var(--azure);
+      background: var(--azure-soft);
+    }
+
+    .cmd-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      font-size: 13.5px;
+    }
+
+    .alert-row {
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      margin-bottom: 5px;
+    }
+
+    @media (max-width: 980px) {
+      .workspace-body {
+        grid-template-columns: 42px minmax(0, 1fr);
+        grid-template-rows: minmax(360px, 1fr) 240px;
+      }
+      .right-rail {
+        grid-column: 1 / -1;
+        border-left: none;
+        border-top: 1px solid var(--border);
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr;
+      }
+      .rail-section {
+        border-bottom: none;
+        border-right: 1px solid var(--border);
+      }
+      .rail-section:last-child { border-right: none; }
+    }
+
+    @media (max-width: 600px) {
+      .right-rail { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+      .chart-grid.layout-2x1, .chart-grid.layout-2x2 {
+        grid-template-columns: 1fr;
+        grid-template-rows: repeat(2, 1fr);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="terminal-shell">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="bar-group">
+        <div class="brand-pill">
+          <span class="brand-mark" aria-hidden="true">V</span>
+          <span>VeloChart</span>
+        </div>
+
+        <button class="symbol-btn" id="symbolTrigger" type="button" title="Search Symbol (Ctrl+K)">
+          <span id="activeSymbolLabel">BTCUSDT</span>
+          <span class="kbd-hint">Ctrl K</span>
+        </button>
+
+        <div class="v-sep"></div>
+
+        <div class="tf-group" role="group" aria-label="Chart timeframe">
+          <button class="tb-btn" type="button" data-tf="1m" aria-pressed="false">1m</button>
+          <button class="tb-btn tb-btn--custom" type="button" data-tf="3m" aria-pressed="false" title="Custom Free Timeframe">3m</button>
+          <button class="tb-btn" type="button" data-tf="5m" aria-pressed="false">5m</button>
+          <button class="tb-btn" type="button" data-tf="15m" aria-pressed="true">15m</button>
+          <button class="tb-btn tb-btn--custom" type="button" data-tf="45m" aria-pressed="false" title="Custom Free Timeframe">45m</button>
+          <button class="tb-btn" type="button" data-tf="1H" aria-pressed="false">1H</button>
+          <button class="tb-btn" type="button" data-tf="4H" aria-pressed="false">4H</button>
+          <button class="tb-btn" type="button" data-tf="1D" aria-pressed="false">1D</button>
+        </div>
+
+        <div class="v-sep"></div>
+
+        <button class="tb-btn" id="indModalBtn" type="button">
+          <span>Indicators</span>
+          <span class="badge-count" id="indCountBadge">3</span>
+        </button>
+
+        <button class="tb-btn" id="replayToggleBtn" type="button" aria-pressed="false">
+          <span>⏮ Bar Replay</span>
+        </button>
+
+        <button class="tb-btn" id="alertModalBtn" type="button">
+          <span>🔔 Alert</span>
+        </button>
+      </div>
+
+      <div class="bar-group">
+        <div class="tf-group" role="group" aria-label="Multi-chart layout">
+          <button class="tb-btn" type="button" data-layout="1x1" aria-pressed="true">1×1</button>
+          <button class="tb-btn" type="button" data-layout="2x1" aria-pressed="false">2×1</button>
+          <button class="tb-btn" type="button" data-layout="2x2" aria-pressed="false">2×2</button>
+        </div>
+
+        <div class="v-sep"></div>
+
+        <button class="tb-btn active" id="streamToggleBtn" type="button" aria-pressed="true">● Live Feed</button>
+        <a class="admin-link" href="./admin-monetization-dashboard.html" title="Open Monetization & Feature Control Plane">Admin Control →</a>
+      </div>
+    </header>
+
+    <!-- Workspace Body -->
+    <div class="workspace-body">
+      <!-- Left Drawing Rail -->
+      <aside class="draw-rail" aria-label="Drawing tools">
+        <button class="tool-btn" type="button" data-tool="crosshair" aria-pressed="true" title="Crosshair (Inspect)">┼</button>
+        <button class="tool-btn" type="button" data-tool="trend" aria-pressed="false" title="Trendline (Click 2 points)">╱</button>
+        <button class="tool-btn" type="button" data-tool="hline" aria-pressed="false" title="Horizontal Level (Click)">―</button>
+        <button class="tool-btn" type="button" data-tool="fib" aria-pressed="false" title="Fib Retracement (Click 2 points)">≡</button>
+        <button class="tool-btn" type="button" data-tool="rr" aria-pressed="false" title="Long Risk/Reward Box (Click)">◫</button>
+        <div style="flex:1;"></div>
+        <button class="tool-btn" id="clearDrawingsBtn" type="button" title="Clear All Drawings" style="color:var(--bear);">🗑</button>
+      </aside>
+
+      <!-- Center Chart Viewport -->
+      <main class="chart-region">
+        <div class="chart-grid" id="chartGrid">
+          <div class="chart-pane focused" data-pane="0">
+            <div class="ohlcv-hud" id="hud0"></div>
+            <canvas id="canvas0"></canvas>
+          </div>
+          <div class="chart-pane" data-pane="1" style="display:none;">
+            <div class="ohlcv-hud" id="hud1"></div>
+            <canvas id="canvas1"></canvas>
+          </div>
+          <div class="chart-pane" data-pane="2" style="display:none;">
+            <div class="ohlcv-hud" id="hud2"></div>
+            <canvas id="canvas2"></canvas>
+          </div>
+          <div class="chart-pane" data-pane="3" style="display:none;">
+            <div class="ohlcv-hud" id="hud3"></div>
+            <canvas id="canvas3"></canvas>
+          </div>
+        </div>
+
+        <!-- Intraday Bar Replay + Paper Trade Controls -->
+        <div class="replay-bar" id="replayBar">
+          <div class="bar-group">
+            <span class="mono" style="color:#93C5FD; font-weight:700;">REPLAY</span>
+            <button class="tb-btn" id="replayPlayBtn" type="button">▶ Play</button>
+            <button class="tb-btn" id="replayStepBtn" type="button">⏭ +1 Bar</button>
+            <button class="tb-btn" id="replaySpeedBtn" type="button">1×</button>
+            <span class="mono" id="replayProgress" style="color:var(--text-secondary);">Bar 55 / 90</span>
+          </div>
+
+          <div class="bar-group">
+            <button class="paper-btn btn-buy" id="paperBuyBtn" type="button">Buy Long</button>
+            <button class="paper-btn btn-sell" id="paperSellBtn" type="button">Sell Short</button>
+            <button class="paper-btn btn-flat" id="paperFlatBtn" type="button">Close</button>
+            <span class="mono" id="paperPnlReadout" style="margin-left:6px;">Pos: Flat · PnL: $0.00</span>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right Watchlist & Alerts/Book -->
+      <aside class="right-rail" aria-label="Watchlist and alerts">
+        <section class="rail-section">
+          <div class="rail-head">
+            <span class="rail-title">Watchlist · All Markets</span>
+            <span class="mono" style="font-size:10.5px; color:var(--bull);">Unlimited</span>
+          </div>
+          <div class="market-tabs" role="group" aria-label="Filter asset class">
+            <button class="mkt-tab" type="button" data-mkt="All" aria-pressed="true">All</button>
+            <button class="mkt-tab" type="button" data-mkt="Crypto" aria-pressed="false">Crypto</button>
+            <button class="mkt-tab" type="button" data-mkt="Forex" aria-pressed="false">Forex</button>
+            <button class="mkt-tab" type="button" data-mkt="IDX" aria-pressed="false">IDX</button>
+            <button class="mkt-tab" type="button" data-mkt="US" aria-pressed="false">US</button>
+          </div>
+          <div class="watchlist-scroll" id="watchlistContainer"></div>
+        </section>
+
+        <section class="rail-section">
+          <div class="rail-head">
+            <span class="rail-title">Active Alerts &amp; Webhooks</span>
+            <span class="mono" style="font-size:10.5px; color:#93C5FD;" id="alertCounter">2 active</span>
+          </div>
+          <div class="sub-scroll" id="alertsContainer"></div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- Bottom Telemetry Status Bar -->
+    <footer class="status-bar">
+      <div>
+        <span class="dot-live" id="statusDot"></span>
+        <span id="statusFeedText">WS Connected · Zero-Re-Render Canvas Engine · 60 FPS</span>
+      </div>
+      <div>
+        <span id="statusEntitlement">Tier: Launch Unlimited · Indicators: ∞ · Replay: 1m+ · Desktop Sync Ready</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Indicator Manager Modal -->
+  <div class="modal-backdrop" id="indModal" role="dialog" aria-modal="true" aria-labelledby="indModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong id="indModalTitle">Indicators (Unlimited · Zero Cap)</strong>
+        <button class="tb-btn" type="button" data-close="indModal">✕</button>
+      </div>
+      <div class="modal-body" id="indList"></div>
+    </div>
+  </div>
+
+  <!-- Quick Alert Modal -->
+  <div class="modal-backdrop" id="alertModal" role="dialog" aria-modal="true" aria-labelledby="alertModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong id="alertModalTitle">Create Price / Indicator Alert</strong>
+        <button class="tb-btn" type="button" data-close="alertModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <label style="font-size:12px; color:var(--text-secondary);">Condition</label>
+        <select id="alertCondInput" class="cmd-input">
+          <option value="Crossing Up">Price Crossing Up</option>
+          <option value="Crossing Down">Price Crossing Down</option>
+          <option value="EMA 20/50 Cross">EMA 20 / EMA 50 Golden Cross</option>
+          <option value="RSI < 30">RSI(14) Oversold &lt; 30</option>
+        </select>
+        <label style="font-size:12px; color:var(--text-secondary);">Target Value</label>
+        <input id="alertPriceInput" class="cmd-input mono" type="text" value="98500" />
+        <label style="font-size:12px; color:var(--text-secondary);">Webhook Delivery</label>
+        <select id="alertChannelInput" class="cmd-input">
+          <option value="Desktop + Telegram">Desktop + Telegram Bot</option>
+          <option value="Discord Webhook">Discord Webhook</option>
+          <option value="Custom JSON POST">Custom Bot JSON Webhook</option>
+        </select>
+        <button class="paper-btn btn-buy" id="saveAlertBtn" type="button" style="padding:10px; margin-top:6px;">Save Unlimited Alert</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ctrl+K Symbol Search Palette -->
+  <div class="modal-backdrop" id="cmdModal" role="dialog" aria-modal="true" aria-labelledby="cmdInput">
+    <div class="modal-box">
+      <div class="modal-head">
+        <input id="cmdInput" class="cmd-input" type="search" placeholder="Jump to Crypto, Forex, IDX (BBCA.JK), or US Stocks…" autocomplete="off" />
+      </div>
+      <div class="modal-body" id="cmdResults"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const SYMBOLS = [
+        { sym: "BTCUSDT", name: "Bitcoin / Tether", mkt: "Crypto", base: 97420, dec: 1, chg: +2.84, feed: "Binance WS" },
+        { sym: "ETHUSDT", name: "Ethereum / Tether", mkt: "Crypto", base: 3685, dec: 2, chg: +1.92, feed: "Binance WS" },
+        { sym: "SOLUSDT", name: "Solana / Tether", mkt: "Crypto", base: 238.4, dec: 2, chg: +4.15, feed: "Bybit WS" },
+        { sym: "XAUUSD", name: "Gold Spot / USD", mkt: "Forex", base: 2648.5, dec: 2, chg: +0.62, feed: "FX Stream" },
+        { sym: "EURUSD", name: "Euro / US Dollar", mkt: "Forex", base: 1.0584, dec: 4, chg: -0.21, feed: "FX Stream" },
+        { sym: "BBCA.JK", name: "Bank Central Asia Tbk", mkt: "IDX", base: 10150, dec: 0, chg: +1.25, feed: "IDX Feed" },
+        { sym: "BBRI.JK", name: "Bank Rakyat Indonesia", mkt: "IDX", base: 4380, dec: 0, chg: -0.68, feed: "IDX Feed" },
+        { sym: "TLKM.JK", name: "Telkom Indonesia", mkt: "IDX", base: 2790, dec: 0, chg: +0.72, feed: "IDX Feed" },
+        { sym: "NVDA", name: "NVIDIA Corp.", mkt: "US", base: 142.6, dec: 2, chg: +3.12, feed: "NASDAQ" },
+        { sym: "AAPL", name: "Apple Inc.", mkt: "US", base: 243.2, dec: 2, chg: +0.44, feed: "NASDAQ" }
+      ];
+
+      const INDICATORS = [
+        { id: "ema20", label: "EMA (20)", color: "#38BDF8", active: true },
+        { id: "ema50", label: "EMA (50)", color: "#F59E0B", active: true },
+        { id: "bb", label: "Bollinger Bands (20, 2)", color: "#A78BFA", active: false },
+        { id: "vwap", label: "Session VWAP", color: "#F472B6", active: false },
+        { id: "rsi", label: "RSI (14) Sub-Pane", color: "#34D399", active: true }
+      ];
+
+      const ALERTS = [
+        { sym: "BTCUSDT", cond: "Crossing Up 98,500", chan: "Telegram Bot" },
+        { sym: "BBCA.JK", cond: "EMA 20 / 50 Cross", chan: "Desktop + Discord" }
+      ];
+
+      const state = {
+        tf: "15m",
+        layout: "1x1",
+        focusedPane: 0,
+        paneSymbols: ["BTCUSDT", "XAUUSD", "BBCA.JK", "NVDA"],
+        marketFilter: "All",
+        tool: "crosshair",
+        streaming: true,
+        replayActive: false,
+        replayPlaying: false,
+        replaySpeed: 1,
+        replayCursor: 55,
+        paperPos: null, // { side: 'LONG'|'SHORT', entry: number }
+        candleCache: {},
+        drawings: {},   // sym -> array
+        pendingDraw: null,
+        hover: { pane: -1, x: 0, y: 0 },
+        zoomBars: 72,
+        panOffset: 0
+      };
+
+      // Generate deterministic-feeling OHLCV bars per symbol
+      function getBars(sym) {
+        if (state.candleCache[sym]) return state.candleCache[sym];
+        const info = SYMBOLS.find((s) => s.sym === sym) || SYMBOLS[0];
+        const bars = [];
+        let price = info.base * 0.96;
+        const step = info.base * 0.008;
+        let seed = sym.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
+
+        for (let i = 0; i < 110; i++) {
+          seed = (seed * 9301 + 49297) % 233280;
+          const rnd = seed / 233280 - 0.48;
+          const o = price;
+          const c = Math.max(info.base * 0.5, o + rnd * step * 2.2);
+          const h = Math.max(o, c) + Math.abs(rnd) * step * 1.4;
+          const l = Math.min(o, c) - Math.abs(rnd - 0.1) * step * 1.3;
+          const v = 40 + ((seed % 100) / 100) * 140;
+          bars.push({ o, h, l, c, v, t: i });
+          price = c;
+        }
+        state.candleCache[sym] = bars;
+        return bars;
+      }
+
+      function fmtPrice(sym, val) {
+        const info = SYMBOLS.find((s) => s.sym === sym) || SYMBOLS[0];
+        return Number(val).toLocaleString("en-US", {
+          minimumFractionDigits: info.dec,
+          maximumFractionDigits: info.dec
+        });
+      }
+
+      function calcEMA(bars, period) {
+        const k = 2 / (period + 1);
+        const out = [];
+        let prev = bars[0] ? bars[0].c : 0;
+        for (let i = 0; i < bars.length; i++) {
+          prev = i === 0 ? bars[i].c : bars[i].c * k + prev * (1 - k);
+          out.push(prev);
+        }
+        return out;
+      }
+
+      function calcRSI(bars, period) {
+        const rsi = new Array(bars.length).fill(50);
+        if (bars.length <= period) return rsi;
+        let gain = 0, loss = 0;
+        for (let i = 1; i <= period; i++) {
+          const diff = bars[i].c - bars[i - 1].c;
+          if (diff >= 0) gain += diff; else loss -= diff;
+        }
+        let avgG = gain / period, avgL = loss / period;
+        for (let i = period + 1; i < bars.length; i++) {
+          const diff = bars[i].c - bars[i - 1].c;
+          avgG = (avgG * (period - 1) + (diff > 0 ? diff : 0)) / period;
+          avgL = (avgL * (period - 1) + (diff < 0 ? -diff : 0)) / period;
+          const rs = avgL === 0 ? 100 : avgG / avgL;
+          rsi[i] = 100 - 100 / (1 + rs);
+        }
+        return rsi;
+      }
+
+      function drawPane(paneIdx) {
+        const paneEl = document.querySelector(`.chart-pane[data-pane="${paneIdx}"]`);
+        if (!paneEl || paneEl.style.display === "none") return;
+
+        const canvas = document.getElementById(`canvas${paneIdx}`);
+        const rect = paneEl.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const W = Math.max(200, Math.floor(rect.width));
+        const H = Math.max(160, Math.floor(rect.height));
+        if (canvas.width !== Math.floor(W * dpr) || canvas.height !== Math.floor(H * dpr)) {
+          canvas.width = Math.floor(W * dpr);
+          canvas.height = Math.floor(H * dpr);
+        }
+
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = "#0B0E14";
+        ctx.fillRect(0, 0, W, H);
+
+        const sym = state.paneSymbols[paneIdx];
+        const allBars = getBars(sym);
+        const maxEnd = state.replayActive && paneIdx === state.focusedPane
+          ? Math.max(20, Math.min(allBars.length, state.replayCursor))
+          : allBars.length;
+
+        const endIdx = Math.max(12, maxEnd - state.panOffset);
+        const startIdx = Math.max(0, endIdx - state.zoomBars);
+        const visible = allBars.slice(startIdx, endIdx);
+        if (visible.length === 0) return;
+
+        const hasRsi = INDICATORS.find((i) => i.id === "rsi").active;
+        const padR = 64;
+        const padT = 34;
+        const padB = 22;
+        const rsiH = hasRsi ? Math.min(82, H * 0.22) : 0;
+        const mainH = H - padT - padB - rsiH - (hasRsi ? 10 : 0);
+        const plotW = W - padR;
+
+        let minP = Infinity, maxP = -Infinity, maxV = 1;
+        for (const b of visible) {
+          if (b.l < minP) minP = b.l;
+          if (b.h > maxP) maxP = b.h;
+          if (b.v > maxV) maxV = b.v;
+        }
+        const padRange = (maxP - minP) * 0.1 || 1;
+        minP -= padRange;
+        maxP += padRange;
+
+        const yOf = (p) => padT + mainH - ((p - minP) / (maxP - minP)) * mainH;
+        const stepX = plotW / visible.length;
+        const candleW = Math.max(2, stepX * 0.64);
+
+        // Gridlines & Price Axis
+        ctx.strokeStyle = "rgba(255,255,255,0.05)";
+        ctx.lineWidth = 1;
+        ctx.font = "10.5px JetBrains Mono, monospace";
+        ctx.fillStyle = "#64748B";
+        ctx.textAlign = "left";
+        for (let g = 0; g <= 4; g++) {
+          const y = padT + (mainH / 4) * g;
+          const p = maxP - ((maxP - minP) / 4) * g;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(plotW, y);
+          ctx.stroke();
+          ctx.fillText(fmtPrice(sym, p), plotW + 6, y + 3);
+        }
+
+        // Volume Histogram
+        for (let i = 0; i < visible.length; i++) {
+          const b = visible[i];
+          const x = i * stepX + stepX / 2;
+          const vh = (b.v / maxV) * (mainH * 0.18);
+          ctx.fillStyle = b.c >= b.o ? "rgba(16, 185, 129, 0.22)" : "rgba(239, 68, 68, 0.22)";
+          ctx.fillRect(x - candleW / 2, padT + mainH - vh, candleW, vh);
+        }
+
+        // Candlesticks
+        for (let i = 0; i < visible.length; i++) {
+          const b = visible[i];
+          const x = i * stepX + stepX / 2;
+          const bull = b.c >= b.o;
+          const col = bull ? "#10B981" : "#EF4444";
+          ctx.strokeStyle = col;
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(x, yOf(b.h));
+          ctx.lineTo(x, yOf(b.l));
+          ctx.stroke();
+          const top = yOf(Math.max(b.o, b.c));
+          const bot = yOf(Math.min(b.o, b.c));
+          ctx.fillRect(x - candleW / 2, top, candleW, Math.max(1.5, bot - top));
+        }
+
+        // Overlays (EMA20, EMA50, Bollinger, VWAP)
+        const ema20Full = calcEMA(allBars, 20).slice(startIdx, endIdx);
+        const ema50Full = calcEMA(allBars, 50).slice(startIdx, endIdx);
+        function drawLineSeries(vals, color, dash) {
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.4;
+          if (dash) ctx.setLineDash(dash);
+          ctx.beginPath();
+          vals.forEach((v, idx) => {
+            const x = idx * stepX + stepX / 2;
+            const y = yOf(v);
+            if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (INDICATORS.find((i) => i.id === "ema20").active) drawLineSeries(ema20Full, "#38BDF8");
+        if (INDICATORS.find((i) => i.id === "ema50").active) drawLineSeries(ema50Full, "#F59E0B");
+        if (INDICATORS.find((i) => i.id === "vwap").active) {
+          const vwap = visible.map((_, i) => (ema20Full[i] + ema50Full[i]) / 2);
+          drawLineSeries(vwap, "#F472B6", [4, 3]);
+        }
+        if (INDICATORS.find((i) => i.id === "bb").active) {
+          const spread = (maxP - minP) * 0.08;
+          drawLineSeries(ema20Full.map((v) => v + spread), "rgba(167,139,250,0.75)", [3, 3]);
+          drawLineSeries(ema20Full.map((v) => v - spread), "rgba(167,139,250,0.75)", [3, 3]);
+        }
+
+        // Last price line
+        const last = visible[visible.length - 1];
+        const lastY = yOf(last.c);
+        ctx.strokeStyle = last.c >= last.o ? "#10B981" : "#EF4444";
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(0, lastY);
+        ctx.lineTo(plotW, lastY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = last.c >= last.o ? "#10B981" : "#EF4444";
+        ctx.fillRect(plotW + 2, lastY - 9, 60, 18);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillText(fmtPrice(sym, last.c), plotW + 6, lastY + 3.5);
+
+        // User Drawings
+        const draws = state.drawings[sym] || [];
+        draws.forEach((d) => {
+          ctx.save();
+          if (d.type === "hline") {
+            const y = yOf(d.p1);
+            ctx.strokeStyle = "#3B82F6";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(plotW, y);
+            ctx.stroke();
+          } else if (d.type === "trend") {
+            ctx.strokeStyle = "#F59E0B";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(d.x1 * plotW, yOf(d.p1));
+            ctx.lineTo(d.x2 * plotW, yOf(d.p2));
+            ctx.stroke();
+          } else if (d.type === "fib") {
+            const levels = [0, 0.382, 0.5, 0.618, 1];
+            const xL = Math.min(d.x1, d.x2) * plotW;
+            const xR = Math.max(d.x1, d.x2) * plotW;
+            levels.forEach((lvl) => {
+              const p = d.p1 + (d.p2 - d.p1) * lvl;
+              const y = yOf(p);
+              ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+              ctx.beginPath();
+              ctx.moveTo(xL, y);
+              ctx.lineTo(xR, y);
+              ctx.stroke();
+              ctx.fillStyle = "#93C5FD";
+              ctx.fillText(lvl.toFixed(3), xL + 4, y - 3);
+            });
+          } else if (d.type === "rr") {
+            const xL = d.x1 * plotW;
+            const yEntry = yOf(d.p1);
+            const hBox = 38;
+            ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
+            ctx.fillRect(xL, yEntry - hBox * 1.5, 96, hBox * 1.5);
+            ctx.fillStyle = "rgba(239, 68, 68, 0.18)";
+            ctx.fillRect(xL, yEntry, 96, hBox * 0.75);
+            ctx.strokeStyle = "#10B981";
+            ctx.strokeRect(xL, yEntry - hBox * 1.5, 96, hBox * 2.25);
+            ctx.fillStyle = "#E2E8F0";
+            ctx.fillText("R:R 2.0", xL + 8, yEntry - hBox * 1.5 + 14);
+          }
+          ctx.restore();
+        });
+
+        // RSI Sub-pane
+        if (hasRsi) {
+          const rsiTop = padT + mainH + 10;
+          ctx.strokeStyle = "rgba(255,255,255,0.1)";
+          ctx.beginPath();
+          ctx.moveTo(0, rsiTop);
+          ctx.lineTo(W, rsiTop);
+          ctx.stroke();
+
+          const rsiVals = calcRSI(allBars, 14).slice(startIdx, endIdx);
+          ctx.fillStyle = "rgba(16, 185, 129, 0.06)";
+          const y70 = rsiTop + rsiH * 0.3;
+          const y30 = rsiTop + rsiH * 0.7;
+          ctx.fillRect(0, y70, plotW, y30 - y70);
+
+          ctx.strokeStyle = "#34D399";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          rsiVals.forEach((v, i) => {
+            const x = i * stepX + stepX / 2;
+            const y = rsiTop + rsiH - (v / 100) * rsiH;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+          ctx.fillStyle = "#34D399";
+          ctx.fillText(`RSI ${rsiVals[rsiVals.length - 1].toFixed(1)}`, plotW + 6, rsiTop + 14);
+        }
+
+        // Crosshair
+        let hoverBar = last;
+        if (state.hover.pane === paneIdx && state.hover.x <= plotW) {
+          const idx = Math.max(0, Math.min(visible.length - 1, Math.floor(state.hover.x / stepX)));
+          hoverBar = visible[idx];
+          ctx.save();
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(state.hover.x, 0);
+          ctx.lineTo(state.hover.x, H);
+          ctx.moveTo(0, state.hover.y);
+          ctx.lineTo(plotW, state.hover.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Update HUD overlay
+        const activeIndTags = INDICATORS.filter((i) => i.active)
+          .map((i) => `<span class="ind-tag" style="color:${i.color}">${i.label}</span>`)
+          .join("");
+        document.getElementById(`hud${paneIdx}`).innerHTML = `
+          <span class="hud-sym">${sym} · ${state.tf}</span>
+          <span class="hud-ohlc">
+            <span>O ${fmtPrice(sym, hoverBar.o)}</span>
+            <span>H ${fmtPrice(sym, hoverBar.h)}</span>
+            <span>L ${fmtPrice(sym, hoverBar.l)}</span>
+            <span style="color:${hoverBar.c >= hoverBar.o ? "#34D399" : "#FCA5A5"}">C ${fmtPrice(sym, hoverBar.c)}</span>
+          </span>
+          <span class="hud-inds">${paneIdx === 0 ? activeIndTags : ""}</span>
+        `;
+
+        // Store transform helpers for click drawing
+        paneEl._meta = { sym, minP, maxP, padT, mainH, plotW };
+      }
+
+      function renderAllPanes() {
+        const count = state.layout === "1x1" ? 1 : state.layout === "2x1" ? 2 : 4;
+        for (let i = 0; i < 4; i++) {
+          const el = document.querySelector(`.chart-pane[data-pane="${i}"]`);
+          el.style.display = i < count ? "block" : "none";
+          el.classList.toggle("focused", i === state.focusedPane);
+          if (i < count) drawPane(i);
+        }
+        updatePaperReadout();
+      }
+
+      // Attach pointer events per pane (crosshair, drawing, zoom, pan)
+      document.querySelectorAll(".chart-pane").forEach((paneEl) => {
+        const idx = Number(paneEl.dataset.pane);
+        const canvas = paneEl.querySelector("canvas");
+        let dragging = false;
+        let dragStartX = 0;
+        let startPan = 0;
+
+        canvas.addEventListener("pointerdown", (e) => {
+          state.focusedPane = idx;
+          document.getElementById("activeSymbolLabel").textContent = state.paneSymbols[idx];
+          const rect = canvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          const meta = paneEl._meta;
+          if (!meta) return;
+
+          if (state.tool === "crosshair") {
+            dragging = true;
+            dragStartX = e.clientX;
+            startPan = state.panOffset;
+            renderAllPanes();
+            return;
+          }
+
+          const normX = Math.max(0, Math.min(1, x / meta.plotW));
+          const price = meta.maxP - ((y - meta.padT) / meta.mainH) * (meta.maxP - meta.minP);
+          if (!state.drawings[meta.sym]) state.drawings[meta.sym] = [];
+
+          if (state.tool === "hline" || state.tool === "rr") {
+            state.drawings[meta.sym].push({ type: state.tool, x1: normX, p1: price });
+            renderAllPanes();
+          } else {
+            if (!state.pendingDraw) {
+              state.pendingDraw = { type: state.tool, x1: normX, p1: price };
+            } else {
+              state.drawings[meta.sym].push({
+                type: state.pendingDraw.type,
+                x1: state.pendingDraw.x1,
+                p1: state.pendingDraw.p1,
+                x2: normX,
+                p2: price
+              });
+              state.pendingDraw = null;
+              renderAllPanes();
+            }
+          }
+        });
+
+        canvas.addEventListener("pointermove", (e) => {
+          const rect = canvas.getBoundingClientRect();
+          state.hover = { pane: idx, x: e.clientX - rect.left, y: e.clientY - rect.top };
+          if (dragging) {
+            const deltaBars = Math.round((e.clientX - dragStartX) / 8);
+            state.panOffset = Math.max(0, Math.min(50, startPan + deltaBars));
+          }
+          drawPane(idx);
+        });
+
+        canvas.addEventListener("pointerleave", () => {
+          state.hover.pane = -1;
+          drawPane(idx);
+        });
+
+        window.addEventListener("pointerup", () => { dragging = false; });
+
+        canvas.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          state.zoomBars = Math.max(24, Math.min(105, state.zoomBars + (e.deltaY > 0 ? 6 : -6)));
+          renderAllPanes();
+        }, { passive: false });
+      });
+
+      // Watchlist rendering
+      function renderWatchlist() {
+        const wrap = document.getElementById("watchlistContainer");
+        const activeSym = state.paneSymbols[state.focusedPane];
+        const rows = SYMBOLS.filter((s) => state.marketFilter === "All" || s.mkt === state.marketFilter);
+        wrap.innerHTML = rows
+          .map((s) => {
+            const bars = getBars(s.sym);
+            const last = bars[bars.length - 1];
+            const up = s.chg >= 0;
+            return `
+              <button class="wl-row" type="button" data-sym="${s.sym}" aria-current="${s.sym === activeSym}">
+                <div>
+                  <div class="wl-sym">${s.sym}</div>
+                  <div class="wl-mkt">${s.mkt} · ${s.feed}</div>
+                </div>
+                <span class="wl-price">${fmtPrice(s.sym, last.c)}</span>
+                <span class="wl-chg ${up ? "chg-up" : "chg-dn"}">${up ? "+" : ""}${s.chg.toFixed(2)}%</span>
+              </button>`;
+          })
+          .join("");
+
+        wrap.querySelectorAll(".wl-row").forEach((btn) => {
+          btn.addEventListener("click", () => selectSymbol(btn.dataset.sym));
+        });
+      }
+
+      function selectSymbol(sym) {
+        state.paneSymbols[state.focusedPane] = sym;
+        document.getElementById("activeSymbolLabel").textContent = sym;
+        renderWatchlist();
+        renderAllPanes();
+      }
+
+      function renderAlerts() {
+        document.getElementById("alertCounter").textContent = `${ALERTS.length} active`;
+        document.getElementById("alertsContainer").innerHTML = ALERTS.map(
+          (a) => `
+          <div class="alert-row">
+            <div>
+              <strong>${a.sym}</strong>
+              <div style="color:var(--text-secondary);">${a.cond}</div>
+            </div>
+            <span class="mono" style="color:#93C5FD;">${a.chan}</span>
+          </div>`
+        ).join("");
+      }
+
+      function renderIndicatorsModal() {
+        const activeCount = INDICATORS.filter((i) => i.active).length;
+        document.getElementById("indCountBadge").textContent = activeCount;
+        document.getElementById("indList").innerHTML = INDICATORS.map(
+          (ind) => `
+          <button class="ind-item" type="button" data-ind="${ind.id}" aria-pressed="${ind.active}">
+            <span style="display:flex; align-items:center; gap:8px;">
+              <span style="width:9px; height:9px; border-radius:50%; background:${ind.color};"></span>
+              <strong>${ind.label}</strong>
+            </span>
+            <span class="mono" style="font-size:11px;">${ind.active ? "ACTIVE" : "ADD"}</span>
+          </button>`
+        ).join("");
+
+        document.querySelectorAll("[data-ind]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const item = INDICATORS.find((i) => i.id === btn.dataset.ind);
+            item.active = !item.active;
+            renderIndicatorsModal();
+            renderAllPanes();
+          });
+        });
+      }
+
+      // Paper trading + Replay logic
+      function updatePaperReadout() {
+        const sym = state.paneSymbols[state.focusedPane];
+        const bars = getBars(sym);
+        const idx = state.replayActive ? Math.min(bars.length - 1, state.replayCursor - 1) : bars.length - 1;
+        const curPrice = bars[idx].c;
+        const el = document.getElementById("paperPnlReadout");
+        if (!state.paperPos) {
+          el.textContent = "Pos: Flat · PnL: $0.00";
+          el.style.color = "var(--text-secondary)";
+          return;
+        }
+        const diff = state.paperPos.side === "LONG"
+          ? (curPrice - state.paperPos.entry) / state.paperPos.entry
+          : (state.paperPos.entry - curPrice) / state.paperPos.entry;
+        const pnl = diff * 10000;
+        el.textContent = `${state.paperPos.side} @ ${fmtPrice(sym, state.paperPos.entry)} · PnL: ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`;
+        el.style.color = pnl >= 0 ? "#34D399" : "#FCA5A5";
+      }
+
+      // Top bar & rail bindings
+      document.querySelectorAll("[data-tf]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-tf]").forEach((b) => b.setAttribute("aria-pressed", "false"));
+          btn.setAttribute("aria-pressed", "true");
+          state.tf = btn.dataset.tf;
+          renderAllPanes();
+        });
+      });
+
+      document.querySelectorAll("[data-layout]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-layout]").forEach((b) => b.setAttribute("aria-pressed", "false"));
+          btn.setAttribute("aria-pressed", "true");
+          state.layout = btn.dataset.layout;
+          const grid = document.getElementById("chartGrid");
+          grid.className = "chart-grid" + (state.layout === "1x1" ? "" : ` layout-${state.layout}`);
+          if (state.layout === "1x1") state.focusedPane = 0;
+          renderAllPanes();
+        });
+      });
+
+      document.querySelectorAll("[data-tool]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", "false"));
+          btn.setAttribute("aria-pressed", "true");
+          state.tool = btn.dataset.tool;
+          state.pendingDraw = null;
+        });
+      });
+
+      document.getElementById("clearDrawingsBtn").addEventListener("click", () => {
+        const sym = state.paneSymbols[state.focusedPane];
+        state.drawings[sym] = [];
+        renderAllPanes();
+      });
+
+      document.querySelectorAll(".mkt-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll(".mkt-tab").forEach((t) => t.setAttribute("aria-pressed", "false"));
+          tab.setAttribute("aria-pressed", "true");
+          state.marketFilter = tab.dataset.mkt;
+          renderWatchlist();
+        });
+      });
+
+      // Replay handlers
+      const replayBar = document.getElementById("replayBar");
+      const replayToggleBtn = document.getElementById("replayToggleBtn");
+      replayToggleBtn.addEventListener("click", () => {
+        state.replayActive = !state.replayActive;
+        state.replayPlaying = false;
+        replayToggleBtn.setAttribute("aria-pressed", String(state.replayActive));
+        replayBar.classList.toggle("visible", state.replayActive);
+        document.getElementById("replayPlayBtn").textContent = "▶ Play";
+        document.getElementById("replayProgress").textContent = `Bar ${state.replayCursor} / 110`;
+        renderAllPanes();
+      });
+
+      document.getElementById("replayStepBtn").addEventListener("click", () => {
+        state.replayCursor = Math.min(110, state.replayCursor + 1);
+        document.getElementById("replayProgress").textContent = `Bar ${state.replayCursor} / 110`;
+        renderAllPanes();
+      });
+
+      document.getElementById("replayPlayBtn").addEventListener("click", (e) => {
+        state.replayPlaying = !state.replayPlaying;
+        e.currentTarget.textContent = state.replayPlaying ? "❚❚ Pause" : "▶ Play";
+      });
+
+      document.getElementById("replaySpeedBtn").addEventListener("click", (e) => {
+        state.replaySpeed = state.replaySpeed === 1 ? 3 : state.replaySpeed === 3 ? 5 : 1;
+        e.currentTarget.textContent = state.replaySpeed + "×";
+      });
+
+      function openPaper(side) {
+        const sym = state.paneSymbols[state.focusedPane];
+        const bars = getBars(sym);
+        const idx = state.replayActive ? Math.min(bars.length - 1, state.replayCursor - 1) : bars.length - 1;
+        state.paperPos = { side, entry: bars[idx].c };
+        updatePaperReadout();
+      }
+      document.getElementById("paperBuyBtn").addEventListener("click", () => openPaper("LONG"));
+      document.getElementById("paperSellBtn").addEventListener("click", () => openPaper("SHORT"));
+      document.getElementById("paperFlatBtn").addEventListener("click", () => {
+        state.paperPos = null;
+        updatePaperReadout();
+      });
+
+      // Modals & Ctrl+K
+      function openModal(id) { document.getElementById(id).classList.add("open"); }
+      function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+      document.getElementById("indModalBtn").addEventListener("click", () => openModal("indModal"));
+      document.getElementById("alertModalBtn").addEventListener("click", () => openModal("alertModal"));
+      document.getElementById("symbolTrigger").addEventListener("click", () => {
+        openModal("cmdModal");
+        document.getElementById("cmdInput").focus();
+        renderCmdResults("");
+      });
+
+      document.querySelectorAll("[data-close]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.close));
+      });
+      document.querySelectorAll(".modal-backdrop").forEach((bd) => {
+        bd.addEventListener("click", (e) => { if (e.target === bd) bd.classList.remove("open"); });
+      });
+
+      document.getElementById("saveAlertBtn").addEventListener("click", () => {
+        const sym = state.paneSymbols[state.focusedPane];
+        const cond = `${document.getElementById("alertCondInput").value} ${document.getElementById("alertPriceInput").value}`;
+        const chan = document.getElementById("alertChannelInput").value;
+        ALERTS.unshift({ sym, cond, chan });
+        renderAlerts();
+        closeModal("alertModal");
+      });
+
+      function renderCmdResults(q) {
+        const query = q.trim().toLowerCase();
+        const matches = SYMBOLS.filter(
+          (s) => !query || s.sym.toLowerCase().includes(query) || s.name.toLowerCase().includes(query) || s.mkt.toLowerCase().includes(query)
+        );
+        const wrap = document.getElementById("cmdResults");
+        wrap.innerHTML = matches
+          .map(
+            (s) => `
+          <button class="ind-item" type="button" data-pick="${s.sym}">
+            <span><strong>${s.sym}</strong> <span style="color:var(--text-secondary); font-size:12px;">${s.name}</span></span>
+            <span class="mono" style="font-size:11px; color:#93C5FD;">${s.mkt}</span>
+          </button>`
+          )
+          .join("");
+        wrap.querySelectorAll("[data-pick]").forEach((b) => {
+          b.addEventListener("click", () => {
+            selectSymbol(b.dataset.pick);
+            closeModal("cmdModal");
+          });
+        });
+      }
+
+      document.getElementById("cmdInput").addEventListener("input", (e) => renderCmdResults(e.target.value));
+      window.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          openModal("cmdModal");
+          const inp = document.getElementById("cmdInput");
+          inp.value = "";
+          renderCmdResults("");
+          inp.focus();
+        } else if (e.key === "Escape") {
+          document.querySelectorAll(".modal-backdrop.open").forEach((m) => m.classList.remove("open"));
+        }
+      });
+
+      // Live simulated tick & replay timer
+      const streamBtn = document.getElementById("streamToggleBtn");
+      streamBtn.addEventListener("click", () => {
+        state.streaming = !state.streaming;
+        streamBtn.setAttribute("aria-pressed", String(state.streaming));
+        streamBtn.classList.toggle("active", state.streaming);
+        streamBtn.textContent = state.streaming ? "● Live Feed" : "❚❚ Feed Paused";
+        document.getElementById("statusDot").style.background = state.streaming ? "#10B981" : "#F59E0B";
+      });
+
+      setInterval(() => {
+        if (document.visibilityState !== "visible") return;
+        if (state.replayActive && state.replayPlaying) {
+          state.replayCursor = state.replayCursor >= 110 ? 45 : state.replayCursor + 1;
+          document.getElementById("replayProgress").textContent = `Bar ${state.replayCursor} / 110`;
+          renderAllPanes();
+          return;
+        }
+        if (state.streaming && !state.replayActive) {
+          SYMBOLS.forEach((s) => {
+            const bars = getBars(s.sym);
+            const last = bars[bars.length - 1];
+            const delta = (Math.random() - 0.495) * s.base * 0.0018;
+            last.c = Math.max(s.base * 0.5, last.c + delta);
+            last.h = Math.max(last.h, last.c);
+            last.l = Math.min(last.l, last.c);
+          });
+          renderWatchlist();
+          renderAllPanes();
+        }
+      }, 650);
+
+      window.addEventListener("resize", renderAllPanes);
+      renderIndicatorsModal();
+      renderWatchlist();
+      renderAlerts();
+      renderAllPanes();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+@theme {
+  --color-canvas: #0B0E14;
+  --color-panel: #11151E;
+  --color-elevated: #171C28;
+  --color-hover: #1E2536;
+  --color-bull: #10B981;
+  --color-bear: #EF4444;
+  --color-azure: #3B82F6;
+  --color-amber: #F59E0B;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --vc-bg-canvas: #0B0E14;
+  --vc-bg-panel: #11151E;
+  --vc-bg-elevated: #171C28;
+  --vc-bg-hover: #1E2536;
+  --vc-border: rgba(255, 255, 255, 0.08);
+  --vc-border-strong: rgba(255, 255, 255, 0.16);
+  --vc-text-primary: #F1F5F9;
+  --vc-text-secondary: #94A3B8;
+  --vc-text-muted: #64748B;
+  --vc-bull: #10B981;
+  --vc-bull-soft: rgba(16, 185, 129, 0.15);
+  --vc-bear: #EF4444;
+  --vc-bear-soft: rgba(239, 68, 68, 0.15);
+  --vc-azure: #3B82F6;
+  --vc-azure-soft: rgba(59, 130, 246, 0.16);
+  --vc-amber: #F59E0B;
+  --vc-amber-soft: rgba(245, 158, 11, 0.15);
+}
+
+html,
+body {
+  background-color: var(--vc-bg-canvas);
+  color: var(--vc-text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.vc-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.vc-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.vc-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.vc-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+}
+
+.vc-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.38);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
