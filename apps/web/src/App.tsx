@@ -1,4 +1,12 @@
-import { EntitlementProvider } from "@velochart/entitlements";
+import {
+  EntitlementProvider,
+  resolveUserEntitlements,
+  type FeatureOverrideRecord,
+  type PlanFeatureMatrix,
+  type PlanId,
+  type UserDiscountRecord,
+  type UserSubscriptionRecord
+} from "@velochart/entitlements";
 import { Toast } from "@velochart/ui";
 import { useEffect } from "react";
 import { AlertModal } from "./components/AlertModal.js";
@@ -14,6 +22,9 @@ import { UpgradePaywallModal } from "./components/UpgradePaywallModal.js";
 import { VeloScriptModal } from "./components/VeloScriptModal.js";
 import { CORE_API_URL, capturePaneSnapshot, marketFeed } from "./services/marketRuntime.js";
 import { useTerminalStore } from "./store/useTerminalStore.js";
+
+const LOCAL_CONTROL_PLANE_KEY = "velochart_local_control_plane_v1";
+const SYNC_CHANNEL_NAME = "velochart-entitlement-sync";
 
 export function App() {
   const activeUserId = useTerminalStore((s) => s.activeUserId);
@@ -52,24 +63,85 @@ export function App() {
     marketFeed.setBinanceLiveEnabled(binanceWsEnabled);
   }, [binanceWsEnabled]);
 
-  // Sync user entitlements from Core API + subscribe to live <2s SSE invalidation
+  // Sync user entitlements from Core API (when configured) or live same-origin Admin Edge Sync
   useEffect(() => {
     let active = true;
+
+    const syncFromLocalControlPlane = () => {
+      if (!active) return;
+      try {
+        const raw = localStorage.getItem(LOCAL_CONTROL_PLANE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw) as {
+          presetMode?: "launch" | "monetization";
+          matrix?: PlanFeatureMatrix;
+          users?: Array<{
+            id: string;
+            plan: PlanId;
+            vip: boolean;
+            vipTier: PlanId;
+            trialTier?: PlanId | null;
+            trialExpiresAt?: string | null;
+            discountPct?: number;
+            overrides?: FeatureOverrideRecord[];
+          }>;
+        };
+        if (!saved.matrix || !saved.users) return;
+        const matched = saved.users.find((u) => u.id === activeUserId);
+        if (!matched) return;
+
+        const subscriptions: UserSubscriptionRecord[] = [];
+        if (matched.vip) {
+          subscriptions.push({ planId: matched.vipTier, grantType: "comped", status: "active" });
+        }
+        if (matched.plan !== "free") {
+          subscriptions.push({ planId: matched.plan, grantType: "paid", status: "active" });
+        }
+        if (matched.trialTier) {
+          subscriptions.push({
+            planId: matched.trialTier,
+            grantType: "trial",
+            status: "active",
+            expiresAt: matched.trialExpiresAt ?? undefined
+          });
+        }
+        const discount: UserDiscountRecord | null =
+          (matched.discountPct ?? 0) > 0
+            ? { discountType: "percent", discountValue: matched.discountPct ?? 0, isActive: true }
+            : null;
+
+        const resolved = resolveUserEntitlements({
+          userId: matched.id,
+          matrix: saved.matrix,
+          subscriptions,
+          overrides: matched.overrides ?? [],
+          discount
+        });
+        setEntitlementsState(resolved, saved.presetMode ?? "launch");
+      } catch {
+        // ignore invalid localStorage data
+      }
+    };
+
     const fetchEntitlements = async () => {
+      if (!CORE_API_URL) {
+        syncFromLocalControlPlane();
+        return;
+      }
       try {
         const res = await fetch(`${CORE_API_URL}/api/entitlements/${activeUserId}`);
         if (!res.ok || !active) return;
         const data = await res.json();
         setEntitlementsState(data, data.presetMode ?? "launch");
       } catch {
-        // Standalone mode: retain local Launch Mode entitlements seamlessly
+        syncFromLocalControlPlane();
       }
     };
 
     void fetchEntitlements();
 
     let sse: EventSource | null = null;
-    if (typeof EventSource !== "undefined") {
+    if (CORE_API_URL && typeof EventSource !== "undefined") {
       try {
         sse = new EventSource(`${CORE_API_URL}/api/entitlements/stream`);
         sse.addEventListener("matrix.published", () => void fetchEntitlements());
@@ -79,9 +151,26 @@ export function App() {
       }
     }
 
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        bc = new BroadcastChannel(SYNC_CHANNEL_NAME);
+        bc.onmessage = () => syncFromLocalControlPlane();
+      } catch {
+        // ignore if unsupported
+      }
+    }
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === LOCAL_CONTROL_PLANE_KEY) syncFromLocalControlPlane();
+    };
+    window.addEventListener("storage", onStorage);
+
     return () => {
       active = false;
       sse?.close();
+      bc?.close();
+      window.removeEventListener("storage", onStorage);
     };
   }, [activeUserId, setEntitlementsState]);
 

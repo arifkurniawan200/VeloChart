@@ -99,7 +99,7 @@ export function TopToolbar() {
         activeIndicators
       })
     );
-    const url = `${window.location.origin}/?ws=${encodeURIComponent(payload)}`;
+    const url = `${window.location.origin}${window.location.pathname}?ws=${encodeURIComponent(payload)}`;
     void navigator.clipboard?.writeText(url).catch(() => {});
     showToast("Workspace Share Link disalin ke clipboard!");
     setShowWsMenu(false);

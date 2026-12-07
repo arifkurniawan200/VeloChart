@@ -12,13 +12,42 @@ import {
   type UserSubscriptionRecord
 } from "@velochart/entitlements";
 
+const rawCoreApiUrl = import.meta.env.VITE_CORE_API_URL;
 export const CORE_API_URL = (
-  import.meta.env.VITE_CORE_API_URL || "http://localhost:4000"
+  rawCoreApiUrl !== undefined ? rawCoreApiUrl : import.meta.env.DEV ? "http://localhost:4000" : ""
 ).replace(/\/+$/, "");
 
-export const TERMINAL_APP_URL = (
-  import.meta.env.VITE_WEB_URL || "http://localhost:5173"
-).replace(/\/+$/, "");
+export const TERMINAL_APP_URL =
+  import.meta.env.VITE_WEB_URL || (import.meta.env.DEV ? "http://localhost:5173" : "../");
+
+export const LOCAL_CONTROL_PLANE_KEY = "velochart_local_control_plane_v1";
+export const SYNC_CHANNEL_NAME = "velochart-entitlement-sync";
+
+export interface LocalControlPlaneSnapshot {
+  presetMode: "launch" | "monetization";
+  matrix: PlanFeatureMatrix;
+  users: AdminUserRecord[];
+  promos: AdminPromoRecord[];
+  auditLogs: AdminAuditRecord[];
+  updatedAt: number;
+}
+
+export function persistLocalControlPlane(
+  snapshot: Omit<LocalControlPlaneSnapshot, "updatedAt">
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    const payload: LocalControlPlaneSnapshot = { ...snapshot, updatedAt: Date.now() };
+    localStorage.setItem(LOCAL_CONTROL_PLANE_KEY, JSON.stringify(payload));
+    if (typeof BroadcastChannel !== "undefined") {
+      const bc = new BroadcastChannel(SYNC_CHANNEL_NAME);
+      bc.postMessage({ type: "entitlements.updated", ts: payload.updatedAt });
+      bc.close();
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export interface AdminUserRecord {
   id: string;
@@ -292,7 +321,54 @@ export function computeUserPreview(
   });
 }
 
+export function loadLocalControlPlaneFallback(): AdminBootstrapData {
+  try {
+    if (typeof window !== "undefined") {
+      const raw = localStorage.getItem(LOCAL_CONTROL_PLANE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<LocalControlPlaneSnapshot>;
+        if (parsed.matrix && parsed.users && parsed.promos) {
+          return {
+            connectedToApi: false,
+            presetMode: parsed.presetMode ?? "launch",
+            cacheVersion: 1,
+            mrrUsd: 14820,
+            paidSubscribers: 842,
+            matrix: parsed.matrix,
+            users: parsed.users,
+            promos: parsed.promos,
+            affiliates: computeLocalAffiliates(parsed.promos),
+            auditLogs: parsed.auditLogs ?? INITIAL_AUDIT
+          };
+        }
+      }
+    }
+  } catch {
+    // ignore corrupt localStorage
+  }
+
+  return {
+    connectedToApi: false,
+    presetMode: "launch",
+    cacheVersion: 1,
+    mrrUsd: 14820,
+    paidSubscribers: 842,
+    matrix: {
+      free: { ...LAUNCH_MODE_MATRIX.free },
+      pro: { ...LAUNCH_MODE_MATRIX.pro },
+      elite: { ...LAUNCH_MODE_MATRIX.elite }
+    },
+    users: INITIAL_USERS,
+    promos: INITIAL_PROMOS,
+    affiliates: computeLocalAffiliates(INITIAL_PROMOS),
+    auditLogs: INITIAL_AUDIT
+  };
+}
+
 export async function loadAdminBootstrap(): Promise<AdminBootstrapData> {
+  if (!CORE_API_URL) {
+    return loadLocalControlPlaneFallback();
+  }
   try {
     const [ovRes, matRes, usrRes, prmRes, audRes, affRes] = await Promise.all([
       fetch(`${CORE_API_URL}/api/admin/overview`),
@@ -327,22 +403,7 @@ export async function loadAdminBootstrap(): Promise<AdminBootstrapData> {
       auditLogs: aud.auditLogs
     };
   } catch {
-    return {
-      connectedToApi: false,
-      presetMode: "launch",
-      cacheVersion: 1,
-      mrrUsd: 14820,
-      paidSubscribers: 842,
-      matrix: {
-        free: { ...LAUNCH_MODE_MATRIX.free },
-        pro: { ...LAUNCH_MODE_MATRIX.pro },
-        elite: { ...LAUNCH_MODE_MATRIX.elite }
-      },
-      users: INITIAL_USERS,
-      promos: INITIAL_PROMOS,
-      affiliates: computeLocalAffiliates(INITIAL_PROMOS),
-      auditLogs: INITIAL_AUDIT
-    };
+    return loadLocalControlPlaneFallback();
   }
 }
 
@@ -351,6 +412,7 @@ export async function apiUpdateMatrixCell(
   featureKey: FeatureKey,
   value: FeatureValueMap[FeatureKey]
 ): Promise<void> {
+  if (!CORE_API_URL) return;
   await fetch(`${CORE_API_URL}/api/admin/matrix/${planId}/${featureKey}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -359,28 +421,32 @@ export async function apiUpdateMatrixCell(
 }
 
 export async function apiSetPreset(preset: "launch" | "monetization"): Promise<PlanFeatureMatrix> {
-  try {
-    const res = await fetch(`${CORE_API_URL}/api/admin/matrix/preset`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ preset })
-    });
-    if (res.ok) {
-      const data = await res.json();
-      return data.matrix;
+  if (CORE_API_URL) {
+    try {
+      const res = await fetch(`${CORE_API_URL}/api/admin/matrix/preset`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preset })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        return data.matrix;
+      }
+    } catch {
+      // fallback below
     }
-  } catch {
-    // fallback below
   }
   const src = preset === "launch" ? LAUNCH_MODE_MATRIX : MONETIZATION_MATRIX;
   return { free: { ...src.free }, pro: { ...src.pro }, elite: { ...src.elite } };
 }
 
 export async function apiPublishMatrix(): Promise<void> {
+  if (!CORE_API_URL) return;
   await fetch(`${CORE_API_URL}/api/admin/matrix/publish`, { method: "POST" }).catch(() => {});
 }
 
 export async function apiSaveUserAccess(user: AdminUserRecord): Promise<void> {
+  if (!CORE_API_URL) return;
   await fetch(`${CORE_API_URL}/api/admin/users/${user.id}/access`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -399,21 +465,23 @@ export async function apiStartReverseTrial(
   userId: string,
   days = 7
 ): Promise<{ trialTier: PlanId; trialExpiresAt: string } | null> {
-  try {
-    const res = await fetch(`${CORE_API_URL}/api/billing/reverse-trial`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, days })
-    });
-    if (res.ok) {
-      const data = await res.json();
-      return {
-        trialTier: data.trialTier ?? "pro",
-        trialExpiresAt: data.trialExpiresAt ?? new Date(Date.now() + days * 86400_000).toISOString()
-      };
+  if (CORE_API_URL) {
+    try {
+      const res = await fetch(`${CORE_API_URL}/api/billing/reverse-trial`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, days })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        return {
+          trialTier: data.trialTier ?? "pro",
+          trialExpiresAt: data.trialExpiresAt ?? new Date(Date.now() + days * 86400_000).toISOString()
+        };
+      }
+    } catch {
+      // standalone fallback below
     }
-  } catch {
-    // standalone fallback below
   }
   return {
     trialTier: "pro",
@@ -427,6 +495,7 @@ export async function apiCreatePromo(
   maxRedemptions: number,
   affiliate?: { affiliateName?: string; affiliateEmail?: string; commissionPct?: number }
 ): Promise<void> {
+  if (!CORE_API_URL) return;
   await fetch(`${CORE_API_URL}/api/admin/promos`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -442,5 +511,6 @@ export async function apiCreatePromo(
 }
 
 export async function apiTogglePromo(code: string): Promise<void> {
+  if (!CORE_API_URL) return;
   await fetch(`${CORE_API_URL}/api/admin/promos/${code}`, { method: "PATCH" }).catch(() => {});
 }

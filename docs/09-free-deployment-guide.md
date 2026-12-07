@@ -1,6 +1,11 @@
 # 09 · Panduan Deploy 100% Gratis (Opsi 1: Tanpa Kartu Kredit)
 
-Panduan ini menjelaskan cara men-deploy **VeloChart** (Web Terminal, Admin Control Plane, dan Core API + SSE) ke internet secara **100% gratis tanpa kartu kredit** menggunakan kombinasi **Cloudflare Pages** + **Render Free (Singapore)** + (opsional) **Neon/Supabase Postgres** & **Upstash Redis**.
+Panduan ini menjelaskan cara men-deploy **VeloChart** secara **100% gratis tanpa kartu kredit** melalui dua jalur instan:
+1. **Live Langsung via GitHub Pages (Otomatis dari repo ini):**
+   - **Trading Terminal:** `https://arifkurniawan200.github.io/VeloChart/`
+   - **Admin Control Plane:** `https://arifkurniawan200.github.io/VeloChart/admin/`
+   - Sinkronisasi Admin ↔ Terminal berjalan real-time `< 50 ms` di browser via `BroadcastChannel` + `localStorage` (**EDGE SYNC**) tanpa server tambahan, sementara live harga Crypto terhubung langsung ke **Binance Public WebSocket**.
+2. **Kombinasi Fullstack Cloudflare Pages + Render Free (Singapore)** bila kamu juga ingin menjalankan backend API + SSE server (`services/core-api`).
 
 ---
 

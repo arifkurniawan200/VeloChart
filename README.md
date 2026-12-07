@@ -77,6 +77,10 @@ Setelah berjalan, buka:
 - **Trading Terminal:** `http://localhost:5173` (tekan `Ctrl+K` / `Cmd+K` untuk Command Palette)
 - **Admin Monetization Control Plane:** `http://localhost:5174` (coba ubah **Launch Mode ↔ Monetization Mode** lalu tekan **Publish Matrix to Edge Cache** — perubahan langsung aktif di Terminal dalam `< 2 detik`!)
 
+**Live Demo (Gratis 24/7 via GitHub Pages + Edge Sync):**
+- **Trading Terminal:** https://arifkurniawan200.github.io/VeloChart/
+- **Admin Control Plane:** https://arifkurniawan200.github.io/VeloChart/admin/
+
 ---
 
 ## Verifikasi & Pengujian

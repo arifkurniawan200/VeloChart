@@ -26,9 +26,9 @@ export async function detachChartToMonitor(
     const label = await tauriInvoke<string>("detach_chart_window", { symbol, timeframe });
     return { mode: "tauri", label: label ?? `chart-${symbol.toLowerCase()}` };
   }
-  const url = `${window.location.origin}/?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(
-    timeframe
-  )}&detached=1`;
+  const url = `${window.location.origin}${window.location.pathname}?symbol=${encodeURIComponent(
+    symbol
+  )}&tf=${encodeURIComponent(timeframe)}&detached=1`;
   window.open(url, `velochart_${symbol}`, "width=1020,height=660,menubar=no,toolbar=no");
   return { mode: "browser_popup", label: `velochart_${symbol}` };
 }

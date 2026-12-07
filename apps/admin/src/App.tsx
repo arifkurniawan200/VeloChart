@@ -22,6 +22,7 @@ import {
   computeLocalAffiliates,
   computeUserPreview,
   loadAdminBootstrap,
+  persistLocalControlPlane,
   type AdminAffiliateSummary,
   type AdminAuditRecord,
   type AdminPromoRecord,
@@ -80,21 +81,32 @@ export function App() {
       setPromos(data.promos);
       setAffiliates(data.affiliates);
       setAuditLogs(data.auditLogs);
+      if (!data.connectedToApi) {
+        persistLocalControlPlane({
+          presetMode: data.presetMode,
+          matrix: data.matrix,
+          users: data.users,
+          promos: data.promos,
+          auditLogs: data.auditLogs
+        });
+      }
     });
   }, []);
 
-  const pushAudit = (action: string, targetId: string, detail: string) => {
-    setAuditLogs((prev) => [
+  const appendAudit = (action: string, targetId: string, detail: string): AdminAuditRecord[] => {
+    const next: AdminAuditRecord[] = [
       {
-        id: prev.length + 10,
+        id: auditLogs.length + 10,
         timestamp: new Date().toISOString(),
         admin: "owner@velochart.io",
         action,
         targetId,
         detail
       },
-      ...prev
-    ]);
+      ...auditLogs
+    ];
+    setAuditLogs(next);
+    return next;
   };
 
   const handleMatrixChange = (
@@ -103,13 +115,15 @@ export function App() {
     value: boolean | number | string
   ) => {
     if (!matrix) return;
-    setMatrix({
+    const nextMatrix: PlanFeatureMatrix = {
       ...matrix,
       [planId]: {
         ...matrix[planId],
         [key]: value
       }
-    });
+    };
+    setMatrix(nextMatrix);
+    persistLocalControlPlane({ presetMode, matrix: nextMatrix, users, promos, auditLogs });
     void apiUpdateMatrixCell(planId, key, value as never);
   };
 
@@ -117,17 +131,31 @@ export function App() {
     const nextMatrix = await apiSetPreset(mode);
     setPresetMode(mode);
     setMatrix(nextMatrix);
-    pushAudit("PRESET_APPLIED", "all_plans", `Switched global preset to ${mode.toUpperCase()}`);
+    const nextAudit = appendAudit(
+      "PRESET_APPLIED",
+      "all_plans",
+      `Switched global preset to ${mode.toUpperCase()}`
+    );
+    persistLocalControlPlane({
+      presetMode: mode,
+      matrix: nextMatrix,
+      users,
+      promos,
+      auditLogs: nextAudit
+    });
     showToast(`Applied ${mode === "launch" ? "Launch Mode (Unlimited)" : "Monetization Mode"}!`);
   };
 
   const handlePublish = async () => {
     await apiPublishMatrix();
-    pushAudit(
+    const nextAudit = appendAudit(
       "MATRIX_PUBLISHED",
       "all_plans",
-      "Invalidated Redis entitlements:* & pushed live update (<2s)"
+      "Invalidated edge entitlements cache & pushed live update (<2s)"
     );
+    if (matrix) {
+      persistLocalControlPlane({ presetMode, matrix, users, promos, auditLogs: nextAudit });
+    }
     showToast("Published feature matrix to Edge Cache!");
   };
 
@@ -166,12 +194,22 @@ export function App() {
   const handleSaveDrawer = async () => {
     if (!editingUser) return;
     await apiSaveUserAccess(editingUser);
-    setUsers((prev) => prev.map((u) => (u.id === editingUser.id ? editingUser : u)));
-    pushAudit(
+    const nextUsers = users.map((u) => (u.id === editingUser.id ? editingUser : u));
+    setUsers(nextUsers);
+    const nextAudit = appendAudit(
       "USER_ENTITLEMENT_SAVED",
       editingUser.email,
       `vip=${editingUser.vip}(${editingUser.vipTier}), disc=${editingUser.discountPct}%, overrides=${editingUser.overrides.length}`
     );
+    if (matrix) {
+      persistLocalControlPlane({
+        presetMode,
+        matrix,
+        users: nextUsers,
+        promos,
+        auditLogs: nextAudit
+      });
+    }
     showToast(`Saved entitlements for ${editingUser.name}`);
     setEditingUser(null);
   };
@@ -179,23 +217,31 @@ export function App() {
   const handleStartReverseTrial = async (user: AdminUserRecord) => {
     const res = await apiStartReverseTrial(user.id, 7);
     if (!res) return;
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === user.id
-          ? {
-              ...u,
-              trialTier: res.trialTier,
-              trialExpiresAt: res.trialExpiresAt,
-              reason: u.reason || "7-Day Pro Reverse Trial"
-            }
-          : u
-      )
+    const nextUsers = users.map((u) =>
+      u.id === user.id
+        ? {
+            ...u,
+            trialTier: res.trialTier,
+            trialExpiresAt: res.trialExpiresAt,
+            reason: u.reason || "7-Day Pro Reverse Trial"
+          }
+        : u
     );
-    pushAudit(
+    setUsers(nextUsers);
+    const nextAudit = appendAudit(
       "REVERSE_TRIAL_STARTED",
       user.email,
       `7-day ${res.trialTier.toUpperCase()} trial active until ${res.trialExpiresAt.slice(0, 10)}`
     );
+    if (matrix) {
+      persistLocalControlPlane({
+        presetMode,
+        matrix,
+        users: nextUsers,
+        promos,
+        auditLogs: nextAudit
+      });
+    }
     showToast(`Started 7-day Pro Reverse Trial for ${user.name}`);
   };
 
@@ -226,11 +272,20 @@ export function App() {
     setAffiliates(computeLocalAffiliates(nextPromos));
     setPromoCodeInput("");
     setPromoAffiliateName("");
-    pushAudit(
+    const nextAudit = appendAudit(
       "PROMO_CREATED",
       code,
       `${promoPctInput}% off, max ${promoMaxInput} uses${affiliateName ? ` (KOL: ${affiliateName} ${commissionPct}%)` : ""}`
     );
+    if (matrix) {
+      persistLocalControlPlane({
+        presetMode,
+        matrix,
+        users,
+        promos: nextPromos,
+        auditLogs: nextAudit
+      });
+    }
     showToast(`Created promo ${code}`);
   };
 
@@ -239,7 +294,16 @@ export function App() {
     const nextPromos = promos.map((p) => (p.code === code ? { ...p, isActive: !p.isActive } : p));
     setPromos(nextPromos);
     setAffiliates(computeLocalAffiliates(nextPromos));
-    pushAudit("PROMO_TOGGLED", code, "Toggled coupon active status");
+    const nextAudit = appendAudit("PROMO_TOGGLED", code, "Toggled coupon active status");
+    if (matrix) {
+      persistLocalControlPlane({
+        presetMode,
+        matrix,
+        users,
+        promos: nextPromos,
+        auditLogs: nextAudit
+      });
+    }
   };
 
   return (
@@ -254,7 +318,7 @@ export function App() {
             <span>VeloChart Admin</span>
           </div>
           <Badge variant={connectedApi ? "vip" : "override"}>
-            {connectedApi ? "API LIVE" : "LOCAL"}
+            {connectedApi ? "API LIVE" : "EDGE SYNC"}
           </Badge>
         </div>
 

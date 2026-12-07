@@ -89,6 +89,7 @@ export function UpgradePaywallModal() {
   const handleCheckout = async () => {
     setSubmitting(true);
     try {
+      if (!CORE_API_URL) throw new Error("Serverless mode");
       const body =
         selection.kind === "addon"
           ? {
@@ -133,6 +134,7 @@ export function UpgradePaywallModal() {
   const handleReverseTrial = async () => {
     setSubmitting(true);
     try {
+      if (!CORE_API_URL) throw new Error("Serverless mode");
       const res = await fetch(`${CORE_API_URL}/api/billing/reverse-trial`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

@@ -169,6 +169,7 @@ export function AlertModal() {
 
     setTesting(true);
     try {
+      if (!CORE_API_URL) throw new Error("Serverless mode");
       const res = await fetch(`${CORE_API_URL}/api/alerts/test-webhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
