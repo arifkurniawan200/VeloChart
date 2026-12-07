@@ -1,11 +1,22 @@
-import type { ChartType, DrawingObject, DrawingToolType, MarketClass, SyncOptions } from "@velochart/chart-core";
+import type {
+  ChartTradeMarker,
+  ChartType,
+  DrawingObject,
+  DrawingToolType,
+  MarketClass,
+  SyncOptions
+} from "@velochart/chart-core";
 import {
   LAUNCH_MODE_MATRIX,
+  MONETIZATION_MATRIX,
   canAddAlert,
   canAddDrawing,
   canAddIndicator,
   canReplayTimeframe,
   resolveUserEntitlements,
+  type AddonId,
+  type FeatureKey,
+  type PlanId,
   type ResolvedUserEntitlements
 } from "@velochart/entitlements";
 import type { IndicatorId } from "@velochart/indicators-wasm";
@@ -14,7 +25,7 @@ import { create } from "zustand";
 export type GridLayout = "1x1" | "2x1" | "1x2" | "2x2" | "3x2" | "4x2";
 export type ColorTag = "none" | "red" | "amber" | "green" | "blue";
 export type WatchlistSort = "default" | "change" | "volume";
-export type RightTab = "watchlist" | "orderbook" | "alerts" | "objects";
+export type RightTab = "watchlist" | "screener" | "orderbook" | "alerts" | "objects";
 
 export interface TerminalAlertItem {
   id: string;
@@ -42,6 +53,66 @@ export interface PaperClosedTrade {
   closedAt: string;
 }
 
+export interface PropChallengeState {
+  enabled: boolean;
+  initialBalance: number;
+  profitTargetPct: number;
+  maxDailyDdPct: number;
+  maxTotalDdPct: number;
+  peakEquity: number;
+  status: "ACTIVE" | "PASSED" | "BREACHED";
+  breachReason?: string;
+}
+
+export interface WorkspaceTemplate {
+  id: string;
+  name: string;
+  layout: GridLayout;
+  paneSymbols: string[];
+  paneTimeframes: string[];
+  activeIndicators: IndicatorId[];
+}
+
+export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
+  {
+    id: "tpl-idx-banks",
+    name: "IDX Blue-Chip Banks (2×2)",
+    layout: "2x2",
+    paneSymbols: ["BBCA.JK", "BBRI.JK", "BMRI.JK", "TLKM.JK", "BTCUSDT", "XAUUSD", "NVDA", "AAPL"],
+    paneTimeframes: ["15m", "15m", "1H", "1D", "15m", "15m", "15m", "15m"],
+    activeIndicators: ["ema20", "ema50", "rsi"]
+  },
+  {
+    id: "tpl-crypto-mtf",
+    name: "BTC Multi-Timeframe Scalp (2×2)",
+    layout: "2x2",
+    paneSymbols: ["BTCUSDT", "BTCUSDT", "BTCUSDT", "ETHUSDT", "SOLUSDT", "BTCIDR", "XAUUSD", "NVDA"],
+    paneTimeframes: ["1m", "5m", "15m", "1H", "15m", "15m", "15m", "15m"],
+    activeIndicators: ["ema9", "ema20", "vwap", "rsi"]
+  },
+  {
+    id: "tpl-macro-global",
+    name: "Macro Gold + FX + US Tech (2×2)",
+    layout: "2x2",
+    paneSymbols: ["XAUUSD", "EURUSD", "NVDA", "SPY", "BTCUSDT", "USDIDR", "AAPL", "TSLA"],
+    paneTimeframes: ["15m", "15m", "1H", "1D", "15m", "15m", "15m", "15m"],
+    activeIndicators: ["ema20", "bb", "macd"]
+  }
+];
+
+export interface UpgradeModalState {
+  open: boolean;
+  featureKey: FeatureKey | null;
+  reason: string;
+  preferredAddon?: AddonId;
+}
+
+export interface RiskConfigState {
+  accountSize: number;
+  riskPct: number;
+  rrMultiple: number;
+}
+
 export interface TerminalState {
   layout: GridLayout;
   focusedPane: number;
@@ -49,9 +120,11 @@ export interface TerminalState {
   paneTimeframes: string[];
   chartType: ChartType;
   activeIndicators: IndicatorId[];
+  strategyMarkers: ChartTradeMarker[];
   drawingTool: DrawingToolType;
   magnetMode: boolean;
   drawingsBySymbol: Record<string, DrawingObject[]>;
+  riskConfig: RiskConfigState;
   syncOptions: SyncOptions;
   liveStreamEnabled: boolean;
   binanceWsEnabled: boolean;
@@ -64,6 +137,9 @@ export interface TerminalState {
 
   paperPosition: PaperPosition | null;
   paperTrades: PaperClosedTrade[];
+  propChallenge: PropChallengeState;
+
+  savedWorkspaces: WorkspaceTemplate[];
 
   marketFilter: "All" | MarketClass;
   watchlistSort: WatchlistSort;
@@ -77,6 +153,7 @@ export interface TerminalState {
     veloscript: boolean;
     alert: boolean;
   };
+  upgradeModal: UpgradeModalState;
   toastMessage: string | null;
 
   activeUserId: string;
@@ -90,8 +167,10 @@ export interface TerminalState {
   setTimeframeForFocusedPane: (tf: string) => void;
   setChartType: (ct: ChartType) => void;
   toggleIndicator: (id: IndicatorId) => void;
+  setStrategyMarkers: (markers: ChartTradeMarker[]) => void;
   setDrawingTool: (tool: DrawingToolType) => void;
   toggleMagnetMode: () => void;
+  setRiskConfig: (patch: Partial<RiskConfigState>) => void;
   addDrawing: (symbol: string, drawing: DrawingObject) => void;
   toggleDrawingVisibility: (symbol: string, id: string) => void;
   toggleDrawingLock: (symbol: string, id: string) => void;
@@ -109,6 +188,12 @@ export interface TerminalState {
 
   openPaperPosition: (side: "LONG" | "SHORT", price: number, time: number) => void;
   closePaperPosition: (symbol: string, exitPrice: number) => void;
+  togglePropChallenge: () => void;
+  resetPropChallenge: () => void;
+
+  applyWorkspaceTemplate: (tpl: WorkspaceTemplate) => void;
+  saveCurrentWorkspace: (name: string) => void;
+  hydrateFromShareHash: () => void;
 
   setMarketFilter: (f: "All" | MarketClass) => void;
   setWatchlistSort: (s: WatchlistSort) => void;
@@ -119,6 +204,13 @@ export interface TerminalState {
   removeAlert: (id: string) => void;
 
   setModal: (key: keyof TerminalState["modals"], open: boolean) => void;
+  openUpgradeModal: (
+    featureKey: FeatureKey | null,
+    reason?: string,
+    preferredAddon?: AddonId
+  ) => void;
+  closeUpgradeModal: () => void;
+  applyLocalUpgrade: (target: { planId?: Exclude<PlanId, "free">; addonId?: AddonId; trial?: boolean }) => void;
   showToast: (msg: string) => void;
   setEntitlementsState: (ent: ResolvedUserEntitlements, presetMode: "launch" | "monetization") => void;
   setActiveUserId: (userId: string) => void;
@@ -152,9 +244,11 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
   paneTimeframes: ["15m", "15m", "15m", "15m", "15m", "15m", "15m", "15m"],
   chartType: "candlestick",
   activeIndicators: ["ema20", "ema50", "rsi"],
+  strategyMarkers: [],
   drawingTool: "crosshair",
   magnetMode: false,
   drawingsBySymbol: {},
+  riskConfig: { accountSize: 10_000, riskPct: 1, rrMultiple: 2 },
   syncOptions: {
     syncCrosshair: true,
     syncSymbol: false,
@@ -172,6 +266,17 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
 
   paperPosition: null,
   paperTrades: [],
+  propChallenge: {
+    enabled: false,
+    initialBalance: 10_000,
+    profitTargetPct: 8,
+    maxDailyDdPct: 5,
+    maxTotalDdPct: 10,
+    peakEquity: 10_000,
+    status: "ACTIVE"
+  },
+
+  savedWorkspaces: [...WORKSPACE_TEMPLATES],
 
   marketFilter: "All",
   watchlistSort: "default",
@@ -202,6 +307,11 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     veloscript: false,
     alert: false
   },
+  upgradeModal: {
+    open: false,
+    featureKey: null,
+    reason: ""
+  },
   toastMessage: null,
 
   activeUserId: "u1",
@@ -212,7 +322,10 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     const requested = layoutPaneCount(layout);
     const maxCharts = get().entitlements.entitlements.max_charts_per_layout;
     if (maxCharts > 0 && requested > maxCharts) {
-      get().showToast(`Plan limit: max ${maxCharts} charts/layout (upgrade to unlock ${layout})`);
+      get().openUpgradeModal(
+        "max_charts_per_layout",
+        `Paket Anda saat ini dibatasi ${maxCharts} chart/layout. Upgrade ke Pro (4) atau Elite (8) untuk membuka ${layout}.`
+      );
       return;
     }
     set((s) => ({
@@ -238,7 +351,10 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     const state = get();
     const isCustom = ["2m", "3m", "7m", "45m", "2H", "8H"].includes(tf);
     if (isCustom && !state.entitlements.entitlements.custom_timeframes_enabled) {
-      state.showToast("Custom timeframes require Pro or Elite entitlement.");
+      state.openUpgradeModal(
+        "custom_timeframes_enabled",
+        `Timeframe kustom "${tf}" tersedia di paket Pro & Elite.`
+      );
       return;
     }
     set((s) => {
@@ -263,21 +379,30 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     }
     if (!canAddIndicator(s.entitlements, s.activeIndicators.length)) {
       const cap = s.entitlements.entitlements.max_indicators_per_chart;
-      s.showToast(`Entitlement limit reached: max ${cap} indicators/chart.`);
+      s.openUpgradeModal(
+        "max_indicators_per_chart",
+        `Batas ${cap} indikator per chart tercapai. Upgrade untuk memasang lebih banyak indikator sekaligus.`
+      );
       return;
     }
     set({ activeIndicators: [...s.activeIndicators, id] });
   },
 
+  setStrategyMarkers: (strategyMarkers) => set({ strategyMarkers }),
+
   setDrawingTool: (drawingTool) => set({ drawingTool }),
   toggleMagnetMode: () => set((s) => ({ magnetMode: !s.magnetMode })),
+  setRiskConfig: (patch) => set((s) => ({ riskConfig: { ...s.riskConfig, ...patch } })),
 
   addDrawing: (symbol, drawing) => {
     const s = get();
     const existing = s.drawingsBySymbol[symbol] ?? [];
     if (!canAddDrawing(s.entitlements, existing.length)) {
       const cap = s.entitlements.entitlements.max_drawings_per_symbol;
-      s.showToast(`Entitlement limit: max ${cap} drawings for ${symbol}.`);
+      s.openUpgradeModal(
+        "max_drawings_per_symbol",
+        `Batas ${cap} gambar pada ${symbol} tercapai.`
+      );
       return;
     }
     set({
@@ -337,11 +462,14 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     const tf = s.paneTimeframes[s.focusedPane];
     if (!s.replayActive && !canReplayTimeframe(s.entitlements, tf)) {
       const minTf = s.entitlements.entitlements.bar_replay_min_timeframe;
-      s.showToast(`Bar Replay requires timeframe >= ${minTf} on your plan.`);
+      s.openUpgradeModal(
+        "bar_replay_min_timeframe",
+        `Intraday Bar Replay untuk timeframe "${tf}" butuh minimal paket Pro (batas Anda: ${minTf}+).`
+      );
       return;
     }
-    set((st) => ({
-      replayActive: !st.replayActive,
+    set(() => ({
+      replayActive: !s.replayActive,
       replayPlaying: false,
       replayCursor: 120
     }));
@@ -378,15 +506,105 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
         side: s.paperPosition.side,
         entryPrice: s.paperPosition.entryPrice,
         exitPrice,
-        pnlUsd: ret * 10_000,
+        pnlUsd: ret * s.propChallenge.initialBalance,
         pnlPct: ret * 100,
         closedAt: new Date().toISOString()
       };
+      const nextTrades = [trade, ...s.paperTrades];
+      const realized = nextTrades.reduce((acc, t) => acc + t.pnlUsd, 0);
+      const equity = s.propChallenge.initialBalance + realized;
+      const peakEquity = Math.max(s.propChallenge.peakEquity, equity);
+      const ddPct = peakEquity > 0 ? ((peakEquity - equity) / peakEquity) * 100 : 0;
+      const profitPct = ((equity - s.propChallenge.initialBalance) / s.propChallenge.initialBalance) * 100;
+
+      let status = s.propChallenge.status;
+      let breachReason = s.propChallenge.breachReason;
+      if (s.propChallenge.enabled && status === "ACTIVE") {
+        if (ddPct >= s.propChallenge.maxDailyDdPct) {
+          status = "BREACHED";
+          breachReason = `Drawdown ${ddPct.toFixed(2)}% >= max ${s.propChallenge.maxDailyDdPct}%`;
+        } else if (profitPct >= s.propChallenge.profitTargetPct) {
+          status = "PASSED";
+        }
+      }
+
       return {
         paperPosition: null,
-        paperTrades: [trade, ...s.paperTrades]
+        paperTrades: nextTrades,
+        propChallenge: {
+          ...s.propChallenge,
+          peakEquity,
+          status,
+          breachReason
+        }
       };
     }),
+
+  togglePropChallenge: () =>
+    set((s) => ({
+      propChallenge: { ...s.propChallenge, enabled: !s.propChallenge.enabled }
+    })),
+
+  resetPropChallenge: () =>
+    set((s) => ({
+      paperPosition: null,
+      paperTrades: [],
+      propChallenge: {
+        ...s.propChallenge,
+        peakEquity: s.propChallenge.initialBalance,
+        status: "ACTIVE",
+        breachReason: undefined
+      }
+    })),
+
+  applyWorkspaceTemplate: (tpl) => {
+    const s = get();
+    const maxCharts = s.entitlements.entitlements.max_charts_per_layout;
+    const requested = layoutPaneCount(tpl.layout);
+    const finalLayout = maxCharts > 0 && requested > maxCharts ? "1x1" : tpl.layout;
+    set({
+      layout: finalLayout,
+      focusedPane: 0,
+      paneSymbols: [...tpl.paneSymbols],
+      paneTimeframes: [...tpl.paneTimeframes],
+      activeIndicators: [...tpl.activeIndicators]
+    });
+    s.showToast(`Loaded workspace: ${tpl.name}`);
+  },
+
+  saveCurrentWorkspace: (name) => {
+    const s = get();
+    const tpl: WorkspaceTemplate = {
+      id: `ws_${Date.now()}`,
+      name: name || `Setup ${s.paneSymbols[0]} (${s.layout})`,
+      layout: s.layout,
+      paneSymbols: [...s.paneSymbols],
+      paneTimeframes: [...s.paneTimeframes],
+      activeIndicators: [...s.activeIndicators]
+    };
+    set({ savedWorkspaces: [tpl, ...s.savedWorkspaces] });
+    s.showToast(`Saved workspace "${tpl.name}"`);
+  },
+
+  hydrateFromShareHash: () => {
+    if (typeof window === "undefined") return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const raw = params.get("ws");
+      if (!raw) return;
+      const parsed = JSON.parse(atob(raw)) as Partial<WorkspaceTemplate>;
+      if (parsed.paneSymbols && parsed.paneTimeframes && parsed.layout) {
+        set((s) => ({
+          layout: parsed.layout ?? s.layout,
+          paneSymbols: parsed.paneSymbols ?? s.paneSymbols,
+          paneTimeframes: parsed.paneTimeframes ?? s.paneTimeframes,
+          activeIndicators: parsed.activeIndicators ?? s.activeIndicators
+        }));
+      }
+    } catch {
+      // ignore malformed share param
+    }
+  },
 
   setMarketFilter: (marketFilter) => set({ marketFilter }),
   setWatchlistSort: (watchlistSort) => set({ watchlistSort }),
@@ -405,7 +623,10 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     const s = get();
     if (!canAddAlert(s.entitlements, s.alerts.length)) {
       const cap = s.entitlements.entitlements.max_active_alerts;
-      s.showToast(`Entitlement limit: max ${cap} active alerts.`);
+      s.openUpgradeModal(
+        "max_active_alerts",
+        `Batas ${cap} alert aktif tercapai.`
+      );
       return;
     }
     if (
@@ -414,7 +635,10 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
         alert.channel.includes("Webhook")) &&
       !s.entitlements.entitlements.webhooks_enabled
     ) {
-      s.showToast("Webhook alerts require Pro or Elite entitlement.");
+      s.openUpgradeModal(
+        "webhooks_enabled",
+        "Kirim sinyal langsung ke Telegram, Discord, & Bot 3Commas/Cornix dengan paket Pro."
+      );
       return;
     }
     set((st) => ({
@@ -433,6 +657,51 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
   removeAlert: (id) => set((s) => ({ alerts: s.alerts.filter((a) => a.id !== id) })),
 
   setModal: (key, open) => set((s) => ({ modals: { ...s.modals, [key]: open } })),
+
+  openUpgradeModal: (featureKey, reason = "", preferredAddon) =>
+    set({
+      upgradeModal: {
+        open: true,
+        featureKey,
+        reason,
+        preferredAddon
+      }
+    }),
+
+  closeUpgradeModal: () =>
+    set((s) => ({
+      upgradeModal: { ...s.upgradeModal, open: false }
+    })),
+
+  applyLocalUpgrade: (target) =>
+    set((s) => {
+      const matrix = s.presetMode === "launch" ? LAUNCH_MODE_MATRIX : MONETIZATION_MATRIX;
+      const overrides = target.addonId
+        ? [
+            {
+              featureKey: (target.addonId === "idx_live_pass"
+                ? "idx_realtime_feed"
+                : "us_realtime_feed") as FeatureKey,
+              value: true,
+              reason: `Local unlock ${target.addonId}`
+            }
+          ]
+        : [];
+      const nextResolved = resolveUserEntitlements({
+        userId: s.activeUserId,
+        matrix,
+        subscriptions: target.trial
+          ? [{ planId: "pro", grantType: "trial", status: "active" }]
+          : target.planId
+            ? [{ planId: target.planId, grantType: "paid", status: "active" }]
+            : [],
+        overrides
+      });
+      return {
+        entitlements: nextResolved,
+        upgradeModal: { ...s.upgradeModal, open: false }
+      };
+    }),
 
   showToast: (toastMessage) => {
     set({ toastMessage });

@@ -64,6 +64,10 @@ erDiagram
       numeric discount_value
       int max_redemptions
       int redeemed_count
+      text affiliate_name
+      text affiliate_email
+      numeric commission_pct
+      numeric attributed_revenue_usd
       boolean is_active
     }
     user_discounts {
@@ -139,17 +143,21 @@ curl -s http://localhost:4000/api/entitlements/u2 | jq .
 | `POST` | `/api/admin/matrix/publish` | Invalidate cache, naikkan `cacheVersion`, catat audit log, broadcast SSE |
 | `GET` | `/api/admin/users` | Daftar seluruh user beserta hasil resolusi entitlement-nya |
 | `PUT` | `/api/admin/users/:userId/access` | Atur Comped VIP, diskon personal `%`, dan per-user overrides |
-| `GET` | `/api/admin/promos` | Daftar seluruh kode promo |
-| `POST` | `/api/admin/promos` | Buat kupon baru: `{ "code": "IDX50", "discountValue": 50, "maxRedemptions": 100 }` |
+| `GET` | `/api/admin/promos` | Daftar seluruh kode promo standar & promo KOL affiliate |
+| `POST` | `/api/admin/promos` | Buat kupon baru (opsional `affiliateName`, `affiliateEmail`, `commissionPct`) |
 | `PATCH` | `/api/admin/promos/:code` | Toggle status aktif/nonaktif kode promo |
+| `GET` | `/api/admin/affiliates` | Ringkasan partner KOL, redemptions, attributed revenue, & komisi terutang |
 | `GET` | `/api/admin/audit-logs` | Riwayat immutable audit log |
 
-### 3.3 Workspaces, Alerts & Billing Checkout
+### 3.3 Workspaces, Alerts, Test Webhook, Billing & Reverse Trial
 | Method | Path | Deskripsi |
 | :--- | :--- | :--- |
 | `GET` / `POST` | `/api/workspaces` | Ambil atau simpan konfigurasi layout multi-chart |
 | `GET` / `POST` | `/api/alerts` | Daftar atau buat rule alert baru (`DELETE /api/alerts/:id` untuk hapus) |
-| `POST` | `/api/billing/checkout` | Hitung nominal akhir setelah diskon personal / promo untuk `midtrans`, `xendit`, atau `stripe` |
+| `POST` | `/api/alerts/test-webhook` | Render & kirim uji payload bot (`standard_json`, `3commas`, `cornix`, `telegram_vip`, `discord`) lengkap TP/SL |
+| `POST` | `/api/billing/checkout` | Hitung nominal akhir (plan atau add-on `idx_live_pass` / `us_live_pass`) setelah diskon / promo |
+| `POST` | `/api/billing/complete` | Selesaikan settlement QRIS/Xendit/Stripe, aktifkan plan/add-on, catat komisi KOL, & push SSE |
+| `POST` | `/api/billing/reverse-trial` | Aktifkan **7-Day Pro Reverse Trial** (`grantType: "trial"`) untuk user Free |
 
 ```bash
 curl -s -X POST http://localhost:4000/api/billing/checkout \
@@ -191,9 +199,11 @@ Perintah WebSocket dari klien:
 
 ---
 
-## 5. Contoh Payload Webhook Alert (`services/alert-worker`)
+## 5. Template Payload Webhook Alert (`services/alert-worker` & Core API)
 
-1. **Custom JSON Webhook (`POST`)**:
+Modul [`dispatcher.rs`](../services/alert-worker/src/dispatcher.rs) menyediakan enum **`BotTemplate`** serta [`POST /api/alerts/test-webhook`](#33-workspaces-alerts-test-webhook-billing--reverse-trial):
+
+1. **Custom JSON Webhook (`StandardJson`)**:
 ```json
 {
   "event": "alert.triggered",
@@ -205,8 +215,10 @@ Perintah WebSocket dari klien:
   "triggered_at_ms": 2000
 }
 ```
-2. **Discord Webhook**: Mengirim `embeds` dengan judul `VeloChart Alert · <SYMBOL>`, deskripsi pemicu, dan field harga.
-3. **Telegram Bot API**: Mengirim pesan `parse_mode: "Markdown"` dengan simbol, harga, dan kondisi terpicu.
+2. **3Commas DCA Bot (`ThreeCommas` / `3commas`)**: `{ "action": "start_deal", "pair": "<SYMBOL>", "signal_price": ..., "take_profit_pct": ..., "stop_loss_pct": ... }`.
+3. **Cornix Auto-Trade (`CornixSignal` / `cornix`)**: `{ "signal_type": "LONG", "symbol": "<SYMBOL>", "entry_zone": [...], "take_profits": [...], "stop_loss": ... }`.
+4. **Telegram VIP Channel (`TelegramVipChannel` / `telegram_vip`)**: Markdown siap kirim ke grup sinyal VIP lengkap harga Entry / TP / SL.
+5. **Discord Webhook (`discord`)**: Mengirim `embeds` dengan judul `VeloChart Alert · <SYMBOL>`, deskripsi pemicu, dan field Price + TP/SL.
 
 ---
 

@@ -98,24 +98,40 @@ Meskipun berada di paket apapun, override pembatasan memastikan akun dibatasi ke
 
 ## 4. Admin Control Plane (`apps/admin`)
 
-Admin Dashboard menyediakan 4 modul utama di port `5174`:
+Admin Dashboard menyediakan 5 modul utama di port `5174`:
 1. **Feature Matrix & Plans**:
    - Edit nilai limit atau switch boolean seluruh 13 fitur per paket (`Free`, `Pro`, `Elite`).
    - Switch 1-klik antara **Launch Mode (Free ∞)** dan **Monetization Mode**.
    - Tombol **"Publish Matrix to Edge Cache"** menginvalidasi cache Redis dan menyiarkan pembaruan live via SSE/WS dalam `< 2 detik`.
 2. **Users, Free VIP Grants & Overrides**:
    - Pencarian user dan filter (`All`, `Paid`, `Free VIP`, `Has Override`).
+   - Tombol cepat **"7d Pro Trial"** (`POST /api/billing/reverse-trial`) untuk mengaktifkan **7-Day Reverse Trial** pada user Free.
    - *Slide-over Drawer* untuk memberi VIP Comped (`Lifetime` / `30 Days` / `90 Days` / `365 Days`), slider diskon personal `0–100%`, per-user feature overrides, catatan alasan, serta **Live JSON Preview** hasil resolusi akhir.
-3. **Promo Codes & Personal Discounts**:
-   - Buat kode kupon (mis. `EARLYBIRD50`, `IDXTRADER25`), atur persentase diskon, batas pemakaian, dan toggle aktif/nonaktif.
-4. **Immutable Entitlement Audit Log**:
-   - Mencatat setiap mutasi harga, matrix, grant VIP, override, dan promo lengkap dengan timestamp UTC, admin actor, target, dan detail perubahan.
+3. **Promo Codes & KOL Creator Coupons**:
+   - Buat kode kupon standar atau kupon afiliasi KOL (mis. `INDOQUANT25`, `SCALPERPRO20`, `EARLYBIRD50`), atur persentase diskon, batas pemakaian, dan persentase komisi partner.
+4. **KOL Affiliates & Reverse Trials**:
+   - Memantau jumlah partner aktif, total *attributed revenue* (`$`), kewajiban komisi (`20%–25%`), dan jumlah trader yang sedang menjalani *7-Day Pro Reverse Trial*.
+5. **Immutable Entitlement Audit Log**:
+   - Mencatat setiap mutasi harga, matrix, grant VIP, reverse trial, settlement checkout, override, dan promo lengkap dengan timestamp UTC, admin actor, target, dan detail perubahan.
 
 ---
 
-## 5. Integrasi Payment Gateway
+## 5. Data Feed Add-on Passes, Contextual Paywall & 7-Day Reverse Trial
 
-Endpoint `POST /api/billing/checkout` otomatis memotong harga dasar dengan nilai tertinggi antara **Diskon Personal User** dan **Kode Promo** yang dimasukkan:
+Selain paket dasar **Pro** (`$12` / `Rp199rb`) dan **Elite** (`$29` / `Rp479rb`), VeloChart menyediakan **À-la-carte Real-Time Pass** dan alur konversi *in-context*:
+
+| Produk / Mekanisme | Kode / Trigger | Harga (IDR / USD) | Manfaat Konversi |
+| :--- | :--- | :---: | :--- |
+| **IDX BEI Real-Time Pass** | `idx_live_pass` | `Rp79rb` / `\$5` per bln | Membuka stream BEI real-time (`idx_realtime_feed = true`) tanpa wajib upgrade ke Elite |
+| **US Equities NASDAQ Real-Time Pass** | `us_live_pass` | `Rp109rb` / `\$7` per bln | Membuka stream NASDAQ/NYSE real-time (`us_realtime_feed = true`) secara modular |
+| **Contextual Upgrade Paywall (`UpgradePaywallModal`)** | Dipicu otomatis dari chart/modal yang terkena limit | Promo otomatis (`EARLYBIRD50` / `INDOQUANT25`) | Mengubah momen terbentur limit (indikator, replay 1m, bot webhook, multi-chart, atau badge `DELAYED 15m`) menjadi checkout 1-klik |
+| **7-Day Pro Reverse Trial** | `POST /api/billing/reverse-trial` | Gratis 7 Hari (`grantType: "trial"`) | Memungkinkan user Free langsung mencoba fitur Pro penuh sebelum konversi ke langganan berbayar |
+
+---
+
+## 6. Integrasi Payment Gateway & Instant Settlement
+
+Endpoint `POST /api/billing/checkout` otomatis menghitung diskon tertinggi antara **Diskon Personal User** dan **Kode Promo**, sedangkan `POST /api/billing/complete` langsung mengaktifkan plan atau add-on pass, mencatat atribusi omzet kode KOL partner, serta mengirim pembaruan SSE real-time ke terminal:
 
 | Wilayah | Gateway | Metode Pembayaran |
 | :--- | :--- | :--- |

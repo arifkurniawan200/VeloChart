@@ -87,11 +87,13 @@ INSERT INTO users (id, email, display_name, role) VALUES
   ('00000000-0000-0000-0000-000000000106', 'bima@bot.dev', 'Bima Saputra', 'user')
 ON CONFLICT (email) DO NOTHING;
 
--- Sample Promo Codes
-INSERT INTO promo_codes (code, discount_type, discount_value, max_redemptions, redeemed_count, target_plan_id, is_active) VALUES
-  ('EARLYBIRD50', 'percent', 50.00, 200, 142, 'pro', TRUE),
-  ('IDXTRADER25', 'percent', 25.00, 500, 68, 'elite', TRUE),
-  ('LAUNCHFREE',  'percent', 100.00, 50, 50, 'pro', FALSE)
+-- Sample Promo & KOL Affiliate Codes
+INSERT INTO promo_codes (code, discount_type, discount_value, max_redemptions, redeemed_count, target_plan_id, affiliate_name, affiliate_email, commission_pct, attributed_revenue_usd, is_active) VALUES
+  ('EARLYBIRD50',  'percent', 50.00, 200, 142, 'pro',   NULL,               NULL,                0.00,  0.00,   TRUE),
+  ('IDXTRADER25',  'percent', 25.00, 500, 68,  'elite', NULL,               NULL,                0.00,  0.00,   TRUE),
+  ('INDOQUANT25',  'percent', 25.00, 1000, 34, 'pro',   'Raka · IndoQuant', 'raka@indoquant.id', 25.00, 306.00, TRUE),
+  ('SCALPERPRO20', 'percent', 20.00, 500, 19,  'pro',   'Kevin · Scalp.io', 'kevin@scalp.io',    20.00, 182.40, TRUE),
+  ('LAUNCHFREE',   'percent', 100.00, 50, 50,  'pro',   NULL,               NULL,                0.00,  0.00,   FALSE)
 ON CONFLICT (code) DO NOTHING;
 
 -- Sample Overrides & Audit Seed

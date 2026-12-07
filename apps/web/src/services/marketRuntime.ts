@@ -8,3 +8,15 @@ export const ADMIN_APP_URL =
 
 export const marketFeed = new MarketFeedManager();
 export const chartSyncBus = new MultiChartSyncBus();
+
+type SnapshotFn = () => string | null;
+const snapshotHandlers = new Map<number, SnapshotFn>();
+
+export function registerPaneSnapshot(paneIndex: number, fn: SnapshotFn): () => void {
+  snapshotHandlers.set(paneIndex, fn);
+  return () => snapshotHandlers.delete(paneIndex);
+}
+
+export function capturePaneSnapshot(paneIndex: number): string | null {
+  return snapshotHandlers.get(paneIndex)?.() ?? null;
+}

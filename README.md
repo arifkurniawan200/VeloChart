@@ -13,12 +13,14 @@ TradingView versi gratis saat ini membatasi trader pada **2 indikator**, **1 cha
 | :--- | :--- | :--- | :--- |
 | **Performa Tick Rendering** | DOM-heavy | **0 React Re-render per Tick** (Lightweight Charts v5 GPU Canvas) | Sama cepatnya (`60–120 FPS`) |
 | **Indikator per Chart** | Maks. 2 | **Unlimited (`-1`)** — 27 indikator built-in | Free `5` · Pro `25` · Elite `∞` |
-| **Multi-Chart Layout** | 1 chart / tab | **Hingga `4×2` (8 pane)** + Sync Crosshair/Symbol/TF/Drawings | Free `2` · Pro `4` · Elite `8` |
-| **Intraday Bar Replay** | Harian (`1D`) saja | **Semua timeframe (`1m+`) + Paper Trading + CSV Export** | Free `1H+` · Pro/Elite `1m+` |
-| **Custom Scripting** | Pine Script terbatas | **VeloScript IDE & Strategy Backtester** (Equity, PF, Winrate, DD) | Aktif di semua tier |
-| **Alert & Webhooks** | Maks. 3, no webhook | **Unlimited + Telegram / Discord / Custom JSON Webhook** | Free `10` · Pro `100` · Elite `∞` |
-| **Desktop App** | Electron (~300–500 MB RAM) | **Tauri v2 (~90–140 MB RAM) + SQLite 100k+ offline cache** | Multi-monitor pada Pro/Elite |
-| **Monetisasi Dinamis** | Hardcoded plan | **Admin Control Plane** + Live SSE Sync (`< 2 detik`) | Kontrol penuh tanpa redeploy |
+| **Multi-Chart Layout** | 1 chart / tab | **Hingga `4×2` (8 pane)** + Sync, Cloud Templates & Share URL (`#vc=`) | Free `2` · Pro `4` · Elite `8` |
+| **Intraday Bar Replay** | Harian (`1D`) saja | **Semua timeframe (`1m+`) + Prop-Firm Exam + PNG Score Card** | Free `1H+` · Pro/Elite `1m+` · `7d Reverse Trial` |
+| **Custom Scripting** | Pine Script terbatas | **VeloScript IDE** (Equity SVG, Sharpe, Chart Markers, EMA Optimizer) | Aktif di semua tier |
+| **Signal Screener & R:R** | Berbayar / manual | **Live Signal Screener** + **Smart R:R Sizer** (Crypto & Lot BEI) + `Ctrl+Shift+S` Snapshot | Built-in di terminal |
+| **Alert & Bot Webhooks** | Maks. 3, no webhook | **Unlimited + Bot Templates** (`3Commas`, `Cornix`, `Telegram VIP`, `Discord`) + Test Send | Free `10` · Pro `100` · Elite `∞` |
+| **Data IDX & US Live** | Delayed / add-on mahal | Delayed 15m gratis + badge **`Unlock Live →`** (**IDX Pass `Rp79rb` / US Pass `Rp109rb`**) | Modular pass atau include di Elite |
+| **Desktop App** | Electron (~300–500 MB RAM) | **Tauri v2 (~90–140 MB RAM) + Offline 100k Pack + Detach Multi-Monitor** | Multi-monitor pada Pro/Elite |
+| **Monetisasi & Growth** | Hardcoded plan | **Admin Control Plane** + **KOL Affiliate Tracking** + **7d Trial** + Live SSE (`< 2 detik`) | Kontrol penuh tanpa redeploy |
 
 ---
 
@@ -35,7 +37,7 @@ TradingView versi gratis saat ini membatasi trader pada **2 indikator**, **1 cha
               [services/market-gateway :4100]         +--> PostgreSQL + TimescaleDB
                     (Rust + Axum 0.8 + Tokio)         +--> Redis 7 Cache & Pub/Sub
                              |
-                             +--> [services/alert-worker] (TG / Discord / JSON Webhook)
+                             +--> [services/alert-worker] (3Commas / Cornix / TG VIP / Discord)
 ```
 
 ---
@@ -44,16 +46,16 @@ TradingView versi gratis saat ini membatasi trader pada **2 indikator**, **1 cha
 
 | Workspace | Paket / Binary | Teknologi | Peran Utama |
 | :--- | :--- | :--- | :--- |
-| `apps/web` | `@velochart/web` | React 19, Vite 8, Tailwind v4, Zustand | Terminal trading utama (PWA), `Cmd+K`, Bar Replay, VeloScript IDE, DOM |
-| `apps/admin` | `@velochart/admin` | React 19, Vite 8, Tailwind v4 | Control Plane 13-feature matrix, Free VIP grants, Per-user overrides, Promo & Audit Log |
-| `apps/desktop` | `velochart-desktop` | Tauri v2, Rust, `rusqlite` | Aplikasi desktop ringan, SQLite cache 100k+ bar, multi-monitor, tray & global hotkey |
-| `packages/chart-core` | `@velochart/chart-core` | Lightweight Charts v5.3, Canvas2D | `ChartController` multi-pane, `CandleRingCache`, Binance WS / Sim feed, 12 drawing tools |
-| `packages/indicators-wasm` | `@velochart/indicators-wasm` | TypeScript + Web Worker + Rust | 27 indikator teknikal, Heikin Ashi, agregasi custom TF (`3m`/`45m`), VeloScript backtester |
-| `packages/entitlements` | `@velochart/entitlements` | TypeScript + React Context | Resolusi prioritas 4 lapis (`Override > Comped VIP > Paid > Free`) & `<FeatureGate>` |
+| `apps/web` | `@velochart/web` | React 19, Vite 8, Tailwind v4, Zustand | Terminal trading utama (PWA), `Cmd+K`, `Ctrl+Shift+S`, Prop Replay, VeloScript IDE, Screener, Contextual Paywall |
+| `apps/admin` | `@velochart/admin` | React 19, Vite 8, Tailwind v4 | Control Plane 5 modul: 13-feature matrix, Free VIP & 7d Trial, Overrides, Promo/KOL Affiliates, Audit Log |
+| `apps/desktop` | `velochart-desktop` | Tauri v2, Rust, `rusqlite` | Aplikasi desktop ringan, SQLite cache 100k+ bar, multi-monitor `detach`, tray & global hotkey |
+| `packages/chart-core` | `@velochart/chart-core` | Lightweight Charts v5.3, Canvas2D | `ChartController` multi-pane, `CandleRingCache`, Binance WS / Sim feed, 12 drawing tools, R:R Sizer & Branded Snapshot |
+| `packages/indicators-wasm` | `@velochart/indicators-wasm` | TypeScript + Web Worker + Rust | 27 indikator teknikal, Screener sinyal live, EMA Parameter Optimizer, VeloScript backtester (Sharpe & Equity) |
+| `packages/entitlements` | `@velochart/entitlements` | TypeScript + React Context | Resolusi prioritas 4 lapis (`Override > Comped VIP > Paid/Trial > Free`), `ADDON_CATALOG`, & `UPGRADE_TRIGGERS` |
 | `packages/ui` | `@velochart/ui` | Tailwind v4 `@theme` + React 19 | Token desain dark terminal (`#0B0E14`) & komponen UI bersama |
-| `services/core-api` | `@velochart/core-api` | Hono v4, `@hono/node-server`, Zod | REST API entitlement, SSE real-time push, admin CRUD, & checkout billing kalkulator |
+| `services/core-api` | `@velochart/core-api` | Hono v4, `@hono/node-server`, Zod | REST API entitlement, SSE real-time push, Instant Checkout settlement, Reverse Trial, Bot Test Webhook & KOL Affiliates |
 | `services/market-gateway` | `velochart-market-gateway` | Rust, Axum 0.8, Tokio, MessagePack | Multiplexer 1-to-N WebSocket feed & normalizer OHLCV |
-| `services/alert-worker` | `velochart-alert-worker` | Rust, Tokio | Evaluator stateful edge-crossing (`< 50 ms`) & formatter Telegram/Discord/JSON |
+| `services/alert-worker` | `velochart-alert-worker` | Rust, Tokio | Evaluator stateful edge-crossing (`< 50 ms`) & formatter `BotTemplate` (3Commas/Cornix/TG VIP/JSON) |
 
 ---
 

@@ -1,5 +1,5 @@
 import { formatSymbolPrice } from "@velochart/chart-core";
-import { Download, Pause, Play, SkipForward } from "lucide-react";
+import { Award, Download, Pause, Play, RotateCcw, Share2, SkipForward } from "lucide-react";
 import { useEffect } from "react";
 import { marketFeed } from "../services/marketRuntime.js";
 import { useTerminalStore } from "../store/useTerminalStore.js";
@@ -16,12 +16,16 @@ export function ReplayPaperBar() {
     paneTimeframes,
     paperPosition,
     paperTrades,
+    propChallenge,
     setReplayPlaying,
     cycleReplaySpeed,
     setReplayCursor,
     stepReplay,
     openPaperPosition,
-    closePaperPosition
+    closePaperPosition,
+    togglePropChallenge,
+    resetPropChallenge,
+    showToast
   } = useTerminalStore();
 
   const sym = paneSymbols[focusedPane] ?? "BTCUSDT";
@@ -53,10 +57,17 @@ export function ReplayPaperBar() {
       paperPosition.side === "LONG"
         ? (curPrice - paperPosition.entryPrice) / paperPosition.entryPrice
         : (paperPosition.entryPrice - curPrice) / paperPosition.entryPrice;
-    unrealizedPnl = ret * 10_000;
+    unrealizedPnl = ret * propChallenge.initialBalance;
   }
 
   const realizedTotal = paperTrades.reduce((s, t) => s + t.pnlUsd, 0);
+  const currentEquity = propChallenge.initialBalance + realizedTotal + unrealizedPnl;
+  const netReturnPct =
+    ((currentEquity - propChallenge.initialBalance) / propChallenge.initialBalance) * 100;
+  const ddFromPeakPct =
+    propChallenge.peakEquity > 0
+      ? Math.max(0, ((propChallenge.peakEquity - currentEquity) / propChallenge.peakEquity) * 100)
+      : 0;
   const wins = paperTrades.filter((t) => t.pnlUsd > 0).length;
   const winrate = paperTrades.length > 0 ? ((wins / paperTrades.length) * 100).toFixed(0) : "0";
 
@@ -75,6 +86,43 @@ export function ReplayPaperBar() {
     a.download = `velochart-paper-journal-${sym}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const shareScoreCardPng = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 300;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = "#0B0E14";
+    ctx.fillRect(0, 0, 640, 300);
+    ctx.strokeStyle = propChallenge.status === "BREACHED" ? "#EF4444" : "#10B981";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(12, 12, 616, 276);
+
+    ctx.fillStyle = "#93C5FD";
+    ctx.font = "bold 14px 'JetBrains Mono', monospace";
+    ctx.fillText("VELOCHART · PROP CHALLENGE SCORE CARD", 32, 48);
+
+    ctx.fillStyle = "#F1F5F9";
+    ctx.font = "bold 28px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(`${sym} (${tf}) — ${propChallenge.status}`, 32, 92);
+
+    ctx.fillStyle = netReturnPct >= 0 ? "#10B981" : "#EF4444";
+    ctx.font = "bold 36px 'JetBrains Mono', monospace";
+    ctx.fillText(`${netReturnPct >= 0 ? "+" : ""}${netReturnPct.toFixed(2)}%`, 32, 148);
+
+    ctx.fillStyle = "#CBD5E1";
+    ctx.font = "16px 'JetBrains Mono', monospace";
+    ctx.fillText(`Trades: ${paperTrades.length}   Winrate: ${winrate}%   Max DD: ${ddFromPeakPct.toFixed(2)}%`, 32, 198);
+    ctx.fillStyle = "#64748B";
+    ctx.fillText("Verified Replay Simulator · velochart.io", 32, 252);
+
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `velochart-challenge-${sym}.png`;
+    a.click();
+    showToast("Prop Challenge Score Card PNG diunduh!");
   };
 
   return (
@@ -114,25 +162,80 @@ export function ReplayPaperBar() {
           value={replayCursor}
           onChange={(e) => setReplayCursor(Number(e.target.value))}
           aria-label="Replay bar cursor"
-          className="w-28 accent-[#3B82F6]"
+          className="w-24 accent-[#3B82F6]"
         />
         <span className="vc-mono text-[#94A3B8]">
-          Bar {replayCursor} / {replayMaxBars}
+          {replayCursor}/{replayMaxBars}
         </span>
+
+        <button
+          type="button"
+          aria-pressed={propChallenge.enabled}
+          onClick={togglePropChallenge}
+          className={`flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 font-semibold ${
+            propChallenge.enabled
+              ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-300"
+              : "border-white/10 bg-[#11151E] text-[#94A3B8]"
+          }`}
+        >
+          <Award className="h-3.5 w-3.5" />
+          <span>Prop Challenge</span>
+        </button>
       </div>
+
+      {propChallenge.enabled ? (
+        <div className="vc-mono flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-[#11151E] px-2.5 py-1 text-[11px]">
+          <span
+            className={`rounded px-1.5 py-0.5 font-bold ${
+              propChallenge.status === "PASSED"
+                ? "bg-emerald-500/20 text-emerald-300"
+                : propChallenge.status === "BREACHED"
+                  ? "bg-red-500/20 text-red-300"
+                  : "bg-blue-500/20 text-blue-300"
+            }`}
+          >
+            {propChallenge.status}
+          </span>
+          <span className={netReturnPct >= 0 ? "text-emerald-400" : "text-red-400"}>
+            Target: {netReturnPct.toFixed(2)}% / +{propChallenge.profitTargetPct}%
+          </span>
+          <span className="text-amber-300">
+            DD: {ddFromPeakPct.toFixed(2)}% / {propChallenge.maxDailyDdPct}%
+          </span>
+          <button
+            type="button"
+            onClick={resetPropChallenge}
+            title="Reset Challenge"
+            className="cursor-pointer rounded p-0.5 text-[#94A3B8] hover:text-[#F1F5F9]"
+          >
+            <RotateCcw className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            onClick={shareScoreCardPng}
+            title="Export Score Card PNG"
+            className="flex cursor-pointer items-center gap-1 rounded bg-[#3B82F6]/20 px-1.5 py-0.5 text-blue-300 hover:bg-[#3B82F6]/30"
+          >
+            <Share2 className="h-3 w-3" />
+            <span>Score Card</span>
+          </button>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
+          disabled={propChallenge.enabled && propChallenge.status === "BREACHED"}
           onClick={() => openPaperPosition("LONG", curPrice, currentBar?.time ?? 0)}
-          className="cursor-pointer rounded-md bg-[#10B981] px-2.5 py-1 text-[11.5px] font-bold text-[#052e16] hover:brightness-110"
+          className="cursor-pointer rounded-md bg-[#10B981] px-2.5 py-1 text-[11.5px] font-bold text-[#052e16] hover:brightness-110 disabled:opacity-40"
         >
           Buy Long
         </button>
         <button
           type="button"
+          disabled={propChallenge.enabled && propChallenge.status === "BREACHED"}
           onClick={() => openPaperPosition("SHORT", curPrice, currentBar?.time ?? 0)}
-          className="cursor-pointer rounded-md bg-[#EF4444] px-2.5 py-1 text-[11.5px] font-bold text-white hover:brightness-110"
+          className="cursor-pointer rounded-md bg-[#EF4444] px-2.5 py-1 text-[11.5px] font-bold text-white hover:brightness-110 disabled:opacity-40"
         >
           Sell Short
         </button>

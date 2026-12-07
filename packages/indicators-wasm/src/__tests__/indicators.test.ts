@@ -97,5 +97,21 @@ describe("@velochart/indicators-wasm", () => {
     expect(result.totalTrades).toBeGreaterThan(0);
     expect(result.winRatePct).toBeGreaterThanOrEqual(0);
     expect(result.maxDrawdownPct).toBeGreaterThanOrEqual(0);
+    expect(Number.isFinite(result.sharpeRatio)).toBe(true);
+  });
+
+  it("runs EMA parameter optimizer and multi-indicator technical screener", async () => {
+    const { optimizeEmaCross } = await import("../veloscript.js");
+    const { scanSymbolSignals } = await import("../screener.js");
+    const candles = makeSampleCandles(180);
+
+    const opt = optimizeEmaCross(candles, [8, 12], [26, 50], 10_000);
+    expect(opt.length).toBe(4);
+    expect(opt[0].netProfitPct).toBeGreaterThanOrEqual(opt[1].netProfitPct);
+
+    const scan = scanSymbolSignals("BTCUSDT", "Crypto", candles);
+    expect(scan.symbol).toBe("BTCUSDT");
+    expect(scan.rsi14).toBeGreaterThanOrEqual(0);
+    expect(scan.signals.length).toBeGreaterThan(0);
   });
 });

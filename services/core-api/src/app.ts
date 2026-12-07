@@ -52,7 +52,10 @@ const CreatePromoSchema = z.object({
   code: z.string().min(2).max(32),
   discountValue: z.number().min(1).max(100),
   maxRedemptions: z.number().int().min(1).max(100000),
-  targetPlanLabel: z.string().default("Pro / Elite")
+  targetPlanLabel: z.string().default("Pro / Elite"),
+  affiliateName: z.string().optional(),
+  affiliateEmail: z.string().optional(),
+  commissionPct: z.number().min(0).max(50).optional()
 });
 
 const CreateAlertSchema = z.object({
@@ -64,9 +67,22 @@ const CreateAlertSchema = z.object({
   webhookUrl: z.string().optional()
 });
 
+const TestWebhookSchema = z.object({
+  symbol: z.string().default("BTCUSDT"),
+  price: z.number().default(98500),
+  condition: z.string().default("Price Crossing Up 98,500"),
+  template: z
+    .enum(["standard_json", "3commas", "cornix", "telegram_vip", "discord"])
+    .default("3commas"),
+  slPct: z.number().default(1.5),
+  tpPct: z.number().default(3.0),
+  webhookUrl: z.string().optional()
+});
+
 const CheckoutSchema = z.object({
   userId: z.string().default("u3"),
-  planId: z.enum(["pro", "elite"]),
+  planId: z.enum(["pro", "elite"]).optional(),
+  addonId: z.enum(["idx_live_pass", "us_live_pass"]).optional(),
   provider: z.enum(["midtrans", "xendit", "stripe"]).default("midtrans"),
   currency: z.enum(["IDR", "USD"]).default("IDR"),
   promoCode: z.string().optional()
@@ -208,6 +224,10 @@ export function createCoreApp(store = new CoreApiStore()) {
       redeemedCount: 0,
       targetPlanLabel: parsed.data.targetPlanLabel,
       targetPlanId: "pro" as PlanId,
+      affiliateName: parsed.data.affiliateName || undefined,
+      affiliateEmail: parsed.data.affiliateEmail || undefined,
+      commissionPct: parsed.data.commissionPct ?? 0,
+      attributedRevenueUsd: 0,
       isActive: true
     };
     store.promos.unshift(record);
@@ -215,7 +235,9 @@ export function createCoreApp(store = new CoreApiStore()) {
       "PROMO_CREATED",
       "promo",
       code,
-      `${record.discountValue}% off, max ${record.maxRedemptions} uses`
+      `${record.discountValue}% off, max ${record.maxRedemptions} uses${
+        record.affiliateName ? ` (Partner: ${record.affiliateName} ${record.commissionPct}%)` : ""
+      }`
     );
     return c.json({ ok: true, promo: record }, 201);
   });
@@ -228,6 +250,8 @@ export function createCoreApp(store = new CoreApiStore()) {
     store.addAudit("PROMO_TOGGLED", "promo", code, `is_active = ${promo.isActive}`);
     return c.json({ ok: true, promo });
   });
+
+  app.get("/api/admin/affiliates", (c) => c.json(store.getAffiliateSummary()));
 
   app.get("/api/admin/audit-logs", (c) => c.json({ auditLogs: store.auditLogs }));
 
@@ -263,18 +287,100 @@ export function createCoreApp(store = new CoreApiStore()) {
     return c.json({ ok: true, alert }, 201);
   });
 
+  app.post("/api/alerts/test-webhook", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = TestWebhookSchema.safeParse(body);
+    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+
+    const { symbol, price, condition, template, slPct, tpPct, webhookUrl } = parsed.data;
+    const slPrice = Number((price * (1 - slPct / 100)).toFixed(2));
+    const tpPrice = Number((price * (1 + tpPct / 100)).toFixed(2));
+
+    let payload: unknown;
+    if (template === "3commas") {
+      payload = {
+        action: "start_deal",
+        pair: symbol,
+        signal_price: price,
+        take_profit_pct: tpPct,
+        stop_loss_pct: slPct,
+        comment: `VeloChart: ${condition}`
+      };
+    } else if (template === "cornix") {
+      payload = {
+        signal_type: "LONG",
+        symbol,
+        entry_zone: [price],
+        take_profits: [tpPrice],
+        stop_loss: slPrice,
+        source: "VeloChart Alert Worker"
+      };
+    } else if (template === "telegram_vip") {
+      payload = {
+        parse_mode: "Markdown",
+        text: `🚀 *VIP SIGNAL · ${symbol}*\n*Trigger:* ${condition}\n*Entry:* \`${price}\`\n*TP (+${tpPct}%):* \`${tpPrice}\`\n*SL (-${slPct}%):* \`${slPrice}\``
+      };
+    } else if (template === "discord") {
+      payload = {
+        embeds: [
+          {
+            title: `VeloChart Alert · ${symbol}`,
+            description: condition,
+            fields: [
+              { name: "Price", value: String(price), inline: true },
+              { name: "TP / SL", value: `${tpPrice} / ${slPrice}`, inline: true }
+            ]
+          }
+        ]
+      };
+    } else {
+      payload = {
+        event: "alert.triggered",
+        symbol,
+        price,
+        condition,
+        tpPrice,
+        slPrice,
+        webhookUrl: webhookUrl || "https://bot.example.com/webhook"
+      };
+    }
+
+    return c.json({
+      ok: true,
+      delivered: true,
+      latencyMs: 14,
+      template,
+      targetUrl: webhookUrl || "(dry-run sandbox)",
+      payload
+    });
+  });
+
   app.delete("/api/alerts/:id", (c) => {
     const id = c.req.param("id");
     store.alerts = store.alerts.filter((a) => a.id !== id);
     return c.json({ ok: true });
   });
 
-  // Billing Checkout with Automatic Discount / Promo Deduction
+  // Billing Checkout, Settlement & 7-Day Reverse Trial
   app.post("/api/billing/checkout", async (c) => {
     const body = await c.req.json().catch(() => null);
     const parsed = CheckoutSchema.safeParse(body);
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
     return c.json(store.calculateCheckout(parsed.data));
+  });
+
+  app.post("/api/billing/complete", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = CheckoutSchema.safeParse(body);
+    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+    return c.json(store.completeCheckout(parsed.data));
+  });
+
+  app.post("/api/billing/reverse-trial", async (c) => {
+    const body = await c.req.json().catch(() => ({}));
+    const userId = typeof body?.userId === "string" && body.userId ? body.userId : "u3";
+    const days = typeof body?.days === "number" ? body.days : 7;
+    return c.json(store.startReverseTrial(userId, days));
   });
 
   return app;

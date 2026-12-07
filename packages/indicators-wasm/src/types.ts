@@ -113,6 +113,42 @@ export interface BacktestResult {
   winRatePct: number;
   profitFactor: number;
   maxDrawdownPct: number;
+  sharpeRatio: number;
+  avgTradePct: number;
   logs: string[];
   error?: string;
 }
+
+export interface OptimizerRow {
+  fastPeriod: number;
+  slowPeriod: number;
+  netProfitPct: number;
+  winRatePct: number;
+  profitFactor: number;
+  maxDrawdownPct: number;
+  totalTrades: number;
+  sharpeRatio: number;
+}
+
+export type ScreenerSignalTag =
+  | "RSI_OVERSOLD"
+  | "RSI_OVERBOUGHT"
+  | "EMA_GOLDEN_CROSS"
+  | "EMA_BULL_TREND"
+  | "SUPERTREND_BULL"
+  | "SUPERTREND_BEAR"
+  | "VOL_SPIKE";
+
+export interface SymbolScanResult {
+  symbol: string;
+  market: string;
+  lastClose: number;
+  changePct: number;
+  rsi14: number;
+  ema20: number;
+  ema50: number;
+  supertrendDir: 1 | -1;
+  volumeRatio: number;
+  signals: ScreenerSignalTag[];
+}
+

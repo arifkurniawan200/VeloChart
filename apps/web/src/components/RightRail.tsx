@@ -5,6 +5,11 @@ import {
   type MarketClass,
   type OrderBookSnapshot
 } from "@velochart/chart-core";
+import {
+  scanSymbolSignals,
+  type ScreenerSignalTag,
+  type SymbolScanResult
+} from "@velochart/indicators-wasm";
 import { Download, Eye, EyeOff, Lock, Trash2, Unlock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { marketFeed } from "../services/marketRuntime.js";
@@ -24,6 +29,27 @@ const TAG_DOT_CLASS: Record<ColorTag, string> = {
 };
 
 const MARKETS: ("All" | MarketClass)[] = ["All", "Crypto", "Forex", "IDX", "US"];
+
+type ScreenerFilter = "ALL" | ScreenerSignalTag;
+
+const SCREENER_FILTERS: [ScreenerFilter, string][] = [
+  ["ALL", "All"],
+  ["RSI_OVERSOLD", "RSI <30"],
+  ["EMA_GOLDEN_CROSS", "Golden Cross"],
+  ["SUPERTREND_BULL", "Supertrend ↑"],
+  ["VOL_SPIKE", "Vol Spike"],
+  ["RSI_OVERBOUGHT", "RSI >70"]
+];
+
+const SIGNAL_BADGE_STYLE: Record<ScreenerSignalTag, { label: string; cls: string }> = {
+  RSI_OVERSOLD: { label: "RSI<30", cls: "bg-emerald-500/20 text-emerald-300" },
+  RSI_OVERBOUGHT: { label: "RSI>70", cls: "bg-red-500/20 text-red-300" },
+  EMA_GOLDEN_CROSS: { label: "GOLDEN X", cls: "bg-amber-500/20 text-amber-300" },
+  EMA_BULL_TREND: { label: "EMA20>50", cls: "bg-blue-500/20 text-blue-300" },
+  SUPERTREND_BULL: { label: "ST ↑", cls: "bg-emerald-500/15 text-emerald-400" },
+  SUPERTREND_BEAR: { label: "ST ↓", cls: "bg-red-500/15 text-red-400" },
+  VOL_SPIKE: { label: "VOL SPIKE", cls: "bg-purple-500/20 text-purple-300" }
+};
 
 export function RightRail() {
   const {
@@ -51,6 +77,8 @@ export function RightRail() {
   const [book, setBook] = useState<OrderBookSnapshot>(() =>
     buildOrderBookSnapshot(activeSym, 97420)
   );
+  const [screenerFilter, setScreenerFilter] = useState<ScreenerFilter>("ALL");
+  const [screenerRows, setScreenerRows] = useState<SymbolScanResult[]>([]);
 
   useEffect(() => {
     const refresh = () => {
@@ -67,6 +95,19 @@ export function RightRail() {
     return () => clearInterval(timer);
   }, [activeSym]);
 
+  useEffect(() => {
+    if (rightTab !== "screener") return;
+    const runScan = () => {
+      const results = SYMBOL_CATALOG.map((s) =>
+        scanSymbolSignals(s.symbol, s.market, marketFeed.getHistory(s.symbol, "15m", 120))
+      );
+      setScreenerRows(results);
+    };
+    runScan();
+    const timer = setInterval(runScan, 1000);
+    return () => clearInterval(timer);
+  }, [rightTab]);
+
   const filteredSymbols = SYMBOL_CATALOG.filter(
     (s) => marketFilter === "All" || s.market === marketFilter
   ).sort((a, b) => {
@@ -74,6 +115,10 @@ export function RightRail() {
     if (watchlistSort === "volume") return b.volume24h - a.volume24h;
     return 0;
   });
+
+  const filteredScreener = screenerRows.filter(
+    (row) => screenerFilter === "ALL" || row.signals.includes(screenerFilter)
+  );
 
   const activeDrawings = drawingsBySymbol[activeSym] ?? [];
 
@@ -96,15 +141,16 @@ export function RightRail() {
 
   return (
     <aside
-      aria-label="Watchlist, Order Book, Alerts, and Object Tree"
+      aria-label="Watchlist, Screener, Order Book, Alerts, and Object Tree"
       className="flex w-[300px] shrink-0 flex-col border-l border-white/10 bg-[#11151E] max-lg:h-[260px] max-lg:w-full max-lg:border-t max-lg:border-l-0"
     >
       {/* Top Tabs */}
-      <div className="flex border-b border-white/10 px-2 pt-1.5">
+      <div className="vc-scrollbar flex overflow-x-auto border-b border-white/10 px-1.5 pt-1.5">
         {(
           [
             ["watchlist", "Watchlist"],
-            ["orderbook", "DOM Book"],
+            ["screener", "Screener"],
+            ["orderbook", "DOM"],
             ["alerts", `Alerts (${alerts.length})`],
             ["objects", `Objects (${activeDrawings.length})`]
           ] as [RightTab, string][]
@@ -113,7 +159,7 @@ export function RightRail() {
             key={id}
             type="button"
             onClick={() => setRightTab(id)}
-            className={`cursor-pointer border-b-2 px-2 py-1.5 text-[11.5px] font-semibold transition-colors ${
+            className={`cursor-pointer whitespace-nowrap border-b-2 px-1.5 py-1.5 text-[11px] font-semibold transition-colors ${
               rightTab === id
                 ? "border-[#3B82F6] text-[#F1F5F9]"
                 : "border-transparent text-[#64748B] hover:text-[#94A3B8]"
@@ -124,7 +170,7 @@ export function RightRail() {
         ))}
       </div>
 
-      {/* Panel Content */}
+      {/* Watchlist Panel */}
       {rightTab === "watchlist" ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex items-center justify-between gap-1 border-b border-white/10 px-2.5 py-1.5">
@@ -219,6 +265,86 @@ export function RightRail() {
         </div>
       ) : null}
 
+      {/* Technical Signal Screener Panel */}
+      {rightTab === "screener" ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex flex-wrap gap-1 border-b border-white/10 px-2 py-1.5">
+            {SCREENER_FILTERS.map(([filterKey, label]) => (
+              <button
+                key={filterKey}
+                type="button"
+                aria-pressed={screenerFilter === filterKey}
+                onClick={() => setScreenerFilter(filterKey)}
+                className={`vc-mono cursor-pointer rounded border px-1.5 py-0.5 text-[10px] ${
+                  screenerFilter === filterKey
+                    ? "border-[#3B82F6] bg-[#3B82F6]/20 text-blue-300"
+                    : "border-white/10 bg-[#171C28] text-[#94A3B8] hover:text-[#F1F5F9]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="vc-scrollbar flex-1 space-y-1.5 overflow-y-auto p-2">
+            {filteredScreener.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-white/10 p-4 text-center text-xs text-[#64748B]">
+                No assets match {screenerFilter} on 15m right now.
+              </div>
+            ) : (
+              filteredScreener.map((row) => (
+                <button
+                  key={row.symbol}
+                  type="button"
+                  onClick={() => setSymbolForFocusedPane(row.symbol)}
+                  className={`w-full cursor-pointer rounded-lg border border-white/10 p-2 text-left transition-colors ${
+                    row.symbol === activeSym
+                      ? "bg-[#3B82F6]/15 border-[#3B82F6]/40"
+                      : "bg-[#171C28] hover:border-white/25"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-[#F1F5F9]">{row.symbol}</span>
+                      <span className="vc-mono rounded bg-[#0B0E14] px-1 py-0.5 text-[9.5px] text-[#94A3B8]">
+                        {row.market}
+                      </span>
+                    </div>
+                    <span className="vc-mono text-xs text-[#F1F5F9]">
+                      {formatSymbolPrice(row.symbol, row.lastClose)}
+                    </span>
+                  </div>
+
+                  <div className="vc-mono mt-1 flex items-center justify-between text-[10px] text-[#94A3B8]">
+                    <span>RSI(14): {row.rsi14.toFixed(1)}</span>
+                    <span>Vol: {row.volumeRatio.toFixed(1)}x</span>
+                    <span className={row.changePct >= 0 ? "text-emerald-400" : "text-red-400"}>
+                      {row.changePct >= 0 ? "+" : ""}
+                      {row.changePct.toFixed(2)}%
+                    </span>
+                  </div>
+
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {row.signals.map((sig) => {
+                      const meta = SIGNAL_BADGE_STYLE[sig];
+                      return (
+                        <span
+                          key={sig}
+                          className={`vc-mono rounded px-1.5 py-0.5 text-[9.5px] font-semibold ${meta.cls}`}
+                        >
+                          {meta.label}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Order Book Panel */}
       {rightTab === "orderbook" ? (
         <div className="vc-scrollbar flex flex-1 flex-col gap-2 overflow-y-auto p-3 text-xs">
           <div className="flex items-center justify-between">
@@ -264,6 +390,7 @@ export function RightRail() {
         </div>
       ) : null}
 
+      {/* Alerts Panel */}
       {rightTab === "alerts" ? (
         <div className="vc-scrollbar flex-1 space-y-1.5 overflow-y-auto p-2.5">
           {alerts.map((a) => (
@@ -291,6 +418,7 @@ export function RightRail() {
         </div>
       ) : null}
 
+      {/* Objects Panel */}
       {rightTab === "objects" ? (
         <div className="vc-scrollbar flex-1 space-y-1.5 overflow-y-auto p-2.5">
           <div className="vc-mono mb-1 text-[10.5px] text-[#64748B]">

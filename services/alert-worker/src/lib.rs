@@ -99,4 +99,28 @@ mod tests {
         });
         assert_eq!(fired.len(), 1);
     }
+
+    #[test]
+    fn test_bot_template_payloads() {
+        use crate::dispatcher::{format_bot_template_payload, BotTemplate};
+        use crate::evaluator::TriggeredAlert;
+
+        let sample = TriggeredAlert {
+            alert_id: "al-99".into(),
+            user_id: "u1".into(),
+            symbol: "BTCUSDT".into(),
+            message: "EMA 20/50 Golden Cross".into(),
+            price: 98000.0,
+            channels: vec![DeliveryChannel::Webhook],
+            webhook_url: None,
+            triggered_at_ms: 1700000000,
+        };
+
+        let tc = format_bot_template_payload(BotTemplate::ThreeCommas, &sample, 1.5, 3.0);
+        assert_eq!(tc["action"], "start_deal");
+        assert_eq!(tc["pair"], "BTCUSDT");
+
+        let vip = format_bot_template_payload(BotTemplate::TelegramVipChannel, &sample, 1.5, 3.0);
+        assert!(vip["text"].as_str().unwrap().contains("VIP SIGNAL"));
+    }
 }

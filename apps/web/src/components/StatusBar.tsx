@@ -1,3 +1,4 @@
+import { isTauriRuntime } from "../services/desktopBridge.js";
 import { useTerminalStore } from "../store/useTerminalStore.js";
 
 export function StatusBar() {
@@ -7,7 +8,8 @@ export function StatusBar() {
     entitlements,
     presetMode,
     activeUserId,
-    setActiveUserId
+    setActiveUserId,
+    openUpgradeModal
   } = useTerminalStore();
 
   const indCap =
@@ -15,6 +17,11 @@ export function StatusBar() {
       ? "∞"
       : String(entitlements.entitlements.max_indicators_per_chart);
   const replayMin = entitlements.entitlements.bar_replay_min_timeframe;
+  const runtimeLabel = isTauriRuntime()
+    ? "Tauri v2 Desktop · Local SQLite"
+    : binanceWsEnabled
+      ? "Binance WS"
+      : "Zero-Re-Render Canvas Engine";
 
   return (
     <footer className="vc-mono flex h-[26px] items-center justify-between gap-2 border-t border-white/10 bg-[#11151E] px-3 text-[10.5px] text-[#94A3B8]">
@@ -25,8 +32,7 @@ export function StatusBar() {
           }`}
         />
         <span>
-          {binanceWsEnabled ? "Binance WS" : "Zero-Re-Render Canvas Engine"} · Lightweight Charts v5
-          · 60–120 FPS
+          {runtimeLabel} · Lightweight Charts v5 · 60–120 FPS
         </span>
       </div>
 
@@ -45,6 +51,25 @@ export function StatusBar() {
             <option value="u6">Bima (Abuse Cap)</option>
           </select>
         </label>
+        {entitlements.grantType === "trial" ? (
+          <span className="rounded bg-blue-500/20 px-1.5 py-0 text-[9.5px] font-bold text-blue-300">
+            7D PRO TRIAL
+          </span>
+        ) : null}
+        {entitlements.effectivePlan === "free" ? (
+          <button
+            type="button"
+            onClick={() =>
+              openUpgradeModal(
+                "max_indicators_per_chart",
+                "Upgrade to Pro/Elite or start your 7-day Reverse Trial."
+              )
+            }
+            className="cursor-pointer rounded bg-amber-500/15 px-1.5 py-0 text-[9.5px] font-bold text-amber-300 hover:bg-amber-500/25"
+          >
+            Upgrade / 7d Trial
+          </button>
+        ) : null}
         <span className="truncate">
           Mode: {presetMode.toUpperCase()} · Plan: {entitlements.effectivePlan.toUpperCase()} (
           {entitlements.grantType}) · Ind: {indCap} · Replay: {replayMin}+

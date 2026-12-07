@@ -9,8 +9,11 @@ import {
   LineSeries,
   LineStyle,
   createChart,
+  createSeriesMarkers,
   type IChartApi,
   type ISeriesApi,
+  type ISeriesMarkersPluginApi,
+  type SeriesMarker,
   type SeriesType,
   type Time,
   type UTCTimestamp
@@ -22,6 +25,12 @@ import {
   type IndicatorId
 } from "@velochart/indicators-wasm";
 import type { ChartType } from "./symbols.js";
+
+export interface ChartTradeMarker {
+  time: number;
+  side: "LONG" | "SHORT" | "EXIT";
+  text: string;
+}
 
 export interface HudSnapshot {
   symbol: string;
@@ -47,6 +56,8 @@ export class ChartController {
   private mainSeries: ISeriesApi<SeriesType, Time> | null = null;
   private volumeSeries: ISeriesApi<"Histogram", Time> | null = null;
   private indicatorSeries: ISeriesApi<SeriesType, Time>[] = [];
+  private markersPlugin: ISeriesMarkersPluginApi<Time> | null = null;
+  private pendingMarkers: ChartTradeMarker[] = [];
 
   private symbol = "BTCUSDT";
   private timeframe = "15m";
@@ -300,7 +311,72 @@ export class ChartController {
     return bars.find((b) => b.time === time) ?? bars[bars.length - 1];
   }
 
+  setStrategyMarkers(markers: ChartTradeMarker[]): void {
+    this.pendingMarkers = [...markers];
+    if (!this.mainSeries) return;
+    const sorted: SeriesMarker<Time>[] = [...markers]
+      .sort((a, b) => a.time - b.time)
+      .map((m) => ({
+        time: m.time as UTCTimestamp,
+        position: m.side === "LONG" ? "belowBar" : "aboveBar",
+        color: m.side === "LONG" ? "#10B981" : m.side === "SHORT" ? "#EF4444" : "#F59E0B",
+        shape: m.side === "LONG" ? "arrowUp" : m.side === "SHORT" ? "arrowDown" : "circle",
+        text: m.text
+      }));
+
+    if (!this.markersPlugin) {
+      this.markersPlugin = createSeriesMarkers(this.mainSeries, sorted);
+    } else {
+      this.markersPlugin.setMarkers(sorted);
+    }
+  }
+
+  captureBrandedSnapshot(
+    overlayCanvas: HTMLCanvasElement | null,
+    symbol: string,
+    timeframe: string
+  ): string | null {
+    if (typeof document === "undefined") return null;
+    try {
+      const baseCanvas = this.chart.takeScreenshot(true, false);
+      if (!baseCanvas || baseCanvas.width === 0 || baseCanvas.height === 0) return null;
+      const out = document.createElement("canvas");
+      out.width = baseCanvas.width;
+      out.height = baseCanvas.height;
+      const ctx = out.getContext("2d");
+      if (!ctx) return null;
+
+      ctx.drawImage(baseCanvas, 0, 0);
+      if (overlayCanvas && overlayCanvas.width > 0 && overlayCanvas.height > 0) {
+        ctx.drawImage(overlayCanvas, 0, 0, out.width, out.height);
+      }
+
+      // Branded corner pill
+      const badgeText = `velochart.io · ${symbol} · ${timeframe}`;
+      ctx.font = "bold 13px 'JetBrains Mono', monospace";
+      const tw = ctx.measureText(badgeText).width;
+      const padX = 12;
+      const boxW = tw + padX * 2;
+      const boxH = 26;
+      const bx = 14;
+      const by = out.height - boxH - 14;
+      ctx.fillStyle = "rgba(11, 14, 20, 0.86)";
+      ctx.strokeStyle = "rgba(59, 130, 246, 0.6)";
+      ctx.lineWidth = 1;
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeRect(bx, by, boxW, boxH);
+      ctx.fillStyle = "#93C5FD";
+      ctx.fillText(badgeText, bx + padX, by + 17);
+
+      return out.toDataURL("image/png");
+    } catch {
+      return null;
+    }
+  }
+
   private clearAllSeries(): void {
+    this.markersPlugin = null;
+
     for (const s of this.indicatorSeries) {
       try {
         this.chart.removeSeries(s);
@@ -470,6 +546,10 @@ export class ChartController {
     );
 
     this.rebuildIndicatorSeries();
+
+    if (this.pendingMarkers.length > 0) {
+      this.setStrategyMarkers(this.pendingMarkers);
+    }
 
     if (fitContent) {
       this.chart.timeScale().fitContent();

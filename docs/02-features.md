@@ -102,13 +102,20 @@ for (let i = 1; i < bars.length; i++) {
 }
 ```
 
-Output yang dihasilkan meliputi: **Net Profit ($ & %)**, **Win Rate %**, **Profit Factor**, **Max Drawdown %**, **Total Trades**, **Equity Curve**, serta **tabel riwayat trade**.
+Output yang dihasilkan meliputi: **Net Profit (\$ & %)**, **Sharpe Ratio**, **Avg Trade %**, **Win Rate %**, **Profit Factor**, **Max Drawdown %**, **Total Trades**, grafik **SVG Equity Curve**, serta **tabel riwayat trade**.
+
+### 3.3 Plot Signals, EMA Optimizer & Tear Sheet
+- **Plot Markers di Chart**: Tombol **"Plot Markers"** mengirim sinyal *entry/exit* VeloScript langsung ke candlestick chart via `createSeriesMarkers` Lightweight Charts v5.
+- **EMA Parameter Optimizer (`optimizeEmaCross`)**: Grid search otomatis kombinasi *fast/slow EMA* terhadap data bar aktif untuk menemukan parameter paling menguntungkan secara objektif.
+- **Copy Tear Sheet Markdown**: Salin ringkasan metrik strategi siap tempel ke Discord/Telegram/Jurnal.
 
 ---
 
-## 4. Multi-Chart Workspace & Sinkronisasi
+## 4. Multi-Chart Workspace, Templates & Cloud Sync
 
 - **Grid Layout**: `1×1`, `2×1`, `1×2`, `2×2`, `3×2`, `4×2` (maksimal 8 pane aktif bersamaan).
+- **Pro Workspace Templates & Saved Workspaces**: Preset 1-klik seperti **IDX Blue-Chip Banks (2×2)**, **BTC Multi-Timeframe Scalp (2×2)**, dan **Macro Gold + FX + US Tech (2×2)**, ditambah penyimpanan layout kustom ke cloud/lokal (`POST /api/workspaces`).
+- **Shareable Workspace URL (`#vc=...`)**: Tombol **Share** menghasilkan tautan ber-hash konfigurasi layout, simbol, timeframe, dan indikator yang otomatis terhidrasi saat dibuka ulang (`hydrateFromShareHash`).
 - **Opsi Sinkronisasi Independen** (menu **Sync** di Top Toolbar):
   - **Sync Crosshair**: Menggerakkan garis silang waktu & harga di seluruh pane secara serentak melalui `MultiChartSyncBus` (dengan *loop guard* anti-rekursi).
   - **Sync Symbol**: Mengganti simbol di seluruh pane sekaligus.
@@ -117,7 +124,7 @@ Output yang dihasilkan meliputi: **Net Profit ($ & %)**, **Win Rate %**, **Profi
 
 ---
 
-## 5. Drawing Tools, Magnet Mode & Object Tree (12 Tools)
+## 5. Drawing Tools, Smart R:R Position Sizer & Branded Snapshot (12 Tools)
 
 | Tool | Tipe | Interaksi |
 | :--- | :--- | :--- |
@@ -130,58 +137,66 @@ Output yang dihasilkan meliputi: **Net Profit ($ & %)**, **Win Rate %**, **Profi
 | **Parallel Channel** | `channel` | Kanal tren sejajar dengan isian semi-transparan |
 | **Fib Retracement** | `fib` | Level `0`, `0.236`, `0.382`, `0.500`, `0.618`, `0.786`, `1.000` + label harga |
 | **Supply/Demand Box** | `rect` | Persegi panjang zona likuiditas |
-| **Long / Short R:R Tool** | `long_rr` / `short_rr` | Kotak Risk:Reward (TP hijau + SL merah) dengan rasio `2.0` |
+| **Long / Short R:R Tool** | `long_rr` / `short_rr` | Kotak Risk:Reward (TP hijau + SL merah) + kalkulasi ukuran posisi (`calculatePositionSize`: unit Crypto & **lot saham BEI @100 lembar**) |
 | **Price Ruler** | `ruler` | Pengukur persentase perubahan harga antar 2 titik |
 | **Text Callout** | `callout` | Anotasi teks langsung di atas chart |
 
+- **Smart R:R Position Sizer Popover**: Saat memilih `long_rr` atau `short_rr` di rail kiri, trader dapat mengatur **Account Size (\$)**, **Risk (%)**, dan **Target R:R**; estimasi risiko & ukuran posisi langsung dirender di atas kotak TP/SL chart.
+- **Branded Chart Snapshot PNG (`Ctrl+Shift+S` / Tombol Kamera)**: Mengambil tangkapan canvas via `takeScreenshot` dan menggabungkan *drawing overlay* + *watermark VeloChart* siap unduh sebagai `.png`.
 - **Magnet Mode**: Ketika aktif, koordinat klik gambar otomatis melakukan *snap* ke harga **Open, High, Low, atau Close** candle terdekat (`snapPriceToCandleMagnet`).
 - **Object Tree**: Panel kanan tab **Objects** memungkinkan **Show/Hide**, **Lock/Unlock**, dan **Delete** per objek atau hapus massal per simbol.
 
 ---
 
-## 6. Intraday Bar Replay & Paper Trading Simulator
+## 6. Intraday Bar Replay & Prop-Firm Challenge Mode
 
 - **Bar Replay Intraday**: Berjalan pada semua timeframe (termasuk `1m`, `5m`, `15m`, `1H` — sesuai entitlement `bar_replay_min_timeframe`).
 - **Kontrol Replay**: Slider **Jump to Bar**, **Play / Pause**, **Step +1 Bar**, dan pengatur kecepatan **`0.5×`**, **`1×`**, **`3×`**, **`5×`**, **`10×`**.
-- **Paper Trading Simulator**:
+- **Paper Trading & Prop-Firm Exam Mode**:
   - Tombol eksekusi cepat **Buy Long**, **Sell Short**, dan **Close** selama replay atau live chart berjalan.
-  - Pelacakan otomatis **Unrealized PnL (uPnL)**, **Realized PnL**, dan **Winrate sesi**.
+  - Mode evaluasi **Prop Challenge (\$100k)** memantau target profit **+8%**, batas maksimum *drawdown* **6%**, serta status kelulusan real-time (**ACTIVE / PASSED / BREACHED**).
+  - **Export PNG Score Card**: Mengunduh kartu skor prop-firm/paper trading beresolusi tinggi dengan merek VeloChart untuk dibagikan ke media sosial.
   - **Export Jurnal CSV**: Menghasilkan file `velochart-paper-journal-<SYMBOL>.csv` dengan kolom `id, symbol, side, entryPrice, exitPrice, pnlUsd, pnlPct, closedAt`.
 
 ---
 
-## 7. Alert Engine & Webhook Delivery
+## 7. Alert Engine & Bot Trading Webhook Templates
 
 - **Tipe Kondisi**: `Price Crossing Up`, `Price Crossing Down`, `EMA 20 / 50 Golden Cross`, `RSI(14) Oversold < 30`, dan `Trendline / Box Crossing`.
-- **Kanal Pengiriman**:
-  - **Browser / OS Desktop Notification**
-  - **Telegram Bot** (format Markdown)
-  - **Discord Webhook** (Rich Embed)
-  - **Custom Bot JSON Webhook** (`POST` JSON payload untuk integrasi bot eksekusi)
+- **Template Payload Bot Siap Pakai** (`BotTemplate` di Rust Worker & Core API):
+  - **3Commas DCA / Signal Bot** (`action: "start_deal"`, parameter `tpPct` & `slPct`)
+  - **Cornix Auto-Trade** (`signal_type`, `entry_zone`, `take_profits`, `stop_loss`)
+  - **Telegram VIP Channel** (Markdown lengkap Entry / TP / SL)
+  - **Discord Rich Embed Webhook**
+  - **Standard JSON Webhook** (`POST` JSON payload untuk integrasi bot kustom)
+  - **Browser / OS Push Notification**
+- **Send Test Webhook (`POST /api/alerts/test-webhook`)**: Pengujian langsung dari modal alert dengan *live rendered preview* sebelum aturan disimpan.
 - Evaluator stateful (`services/alert-worker`) berbasis Rust mengevaluasi kondisi *edge-crossing* in-memory dengan anggaran latensi **`< 50 ms`**.
 
 ---
 
-## 8. Watchlist, Order Book (DOM) & Pintasan Keyboard
+## 8. Watchlist, Technical Signal Screener, Order Book (DOM) & Pintasan
 
-- **Multi-Market Watchlist**: Filter kelas aset (`All`, `Crypto`, `Forex`, `IDX`, `US`), penanda warna (*color tags*: merah, kuning, hijau, biru), pengurutan berdasarkan `% Change` atau `Volume`, serta **Export `.json`**.
+- **Multi-Market Watchlist & Delayed Data Upgrade Trigger**: Filter kelas aset (`All`, `Crypto`, `Forex`, `IDX`, `US`), penanda warna (*color tags*: merah, kuning, hijau, biru), pengurutan berdasarkan `% Change` atau `Volume`, serta **Export `.json`**. Simbol IDX & US yang tertunda 15 menit menampilkan pill **`DELAYED 15m · Unlock Live →`** di header pane sebagai pemicu pembelian **Real-Time Pass** 1-klik.
+- **Live Technical Signal Screener (Tab `Screener`)**: Memindai seluruh daftar instrumen di `SYMBOL_CATALOG` secara berkala (`scanSymbolSignals()`) dengan filter instan **All**, **RSI <30**, **Golden Cross**, **Supertrend ↑**, **Vol Spike (>=1.8x)**, dan **RSI >70** — klik baris hasil untuk langsung berpindah chart.
 - **Order Book (DOM) & Trade Tape**: Menampilkan 7 level Bid/Ask beserta kumulatif ukuran dan harga eksekusi terakhir.
 - **Pintasan Keyboard (Keyboard-First UX)**:
 
 | Shortcut | Konteks | Aksi |
 | :--- | :--- | :--- |
 | `Cmd + K` / `Ctrl + K` | Terminal Web & Desktop | Buka **Command Palette** (cari simbol, custom TF, layout, replay, VeloScript) |
+| `Ctrl + Shift + S` / `Cmd + Shift + S` | Terminal Web & Desktop | Ekspor **Branded Chart Snapshot (.png)** dari pane aktif |
 | `Escape` | Semua Modal / Drawer | Tutup modal atau drawer yang sedang terbuka |
 | `Ctrl + Shift + V` | Desktop App (Global) | Munculkan/fokuskan jendela VeloChart dari aplikasi mana pun |
 
 ---
 
-## 9. Fitur Eksklusif Desktop App (Tauri v2)
+## 9. Fitur Eksklusif Desktop App (Tauri v2) & Browser Bridge
 
-Aplikasi Desktop (`apps/desktop`) berbagi 95% kode UI Web namun menambahkan kemampuan native sistem operasi:
-1. **Local-First SQLite Cache (`cache.rs`)**: Menyimpan hingga **100.000+ candle per simbol** dalam mode WAL sehingga *offline Bar Replay* dan perpindahan simbol selesai **`< 30 ms`**.
-2. **Multi-Monitor Detachable Windows (`detach_chart_window`)**: Buka chart simbol ke jendela OS terpisah untuk monitor kedua/ketiga yang tetap tersinkronisasi lewat event bus `velochart://sync`.
-3. **System Tray & Native OS Notification**: Tetap berjaga di *system tray* dengan penggunaan RAM idle `~90–140 MB` dan mengirimkan notifikasi native via `tauri-plugin-notification`.
+Aplikasi Desktop (`apps/desktop`) berbagi 95% kode UI Web serta terhubung ke tombol kontrol native via [`desktopBridge.ts`](../apps/web/src/services/desktopBridge.ts):
+1. **Local-First SQLite Cache (`cache.rs` + tombol `Offline`)**: Menyimpan hingga **100.000+ candle per simbol** dalam mode WAL (atau fallback browser storage di PWA) sehingga *offline Bar Replay* dan perpindahan simbol selesai **`< 30 ms`**.
+2. **Multi-Monitor Detachable Windows (`detach_chart_window` + tombol `Detach`)**: Membuka chart simbol ke jendela OS terpisah untuk monitor kedua/ketiga (atau popup window di web) yang tetap tersinkronisasi lewat event bus `velochart://sync`.
+3. **System Tray, Status Bar Runtime & Native Notification**: Status Bar mendeteksi runtime **Tauri v2 Desktop · Local SQLite**, tetap berjaga di *system tray* dengan penggunaan RAM idle `~90–140 MB`, serta mengirimkan notifikasi native via `tauri-plugin-notification`.
 4. **Global Hotkey (`Ctrl+Shift+V`)**: Akses instan ke terminal kapan saja.
 
 ---

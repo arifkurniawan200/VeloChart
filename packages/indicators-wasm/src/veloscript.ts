@@ -88,6 +88,8 @@ export function runVeloScriptBacktest(
       winRatePct: 0,
       profitFactor: 0,
       maxDrawdownPct: 0,
+      sharpeRatio: 0,
+      avgTradePct: 0,
       logs: ["No candles supplied."]
     };
   }
@@ -210,6 +212,8 @@ export function runVeloScriptBacktest(
       winRatePct: 0,
       profitFactor: 0,
       maxDrawdownPct: 0,
+      sharpeRatio: 0,
+      avgTradePct: 0,
       logs,
       error: err instanceof Error ? err.message : String(err)
     };
@@ -321,6 +325,17 @@ export function runVeloScriptBacktest(
   const grossLoss = Math.abs(trades.filter((t) => t.pnl < 0).reduce((s, t) => s + t.pnl, 0));
   const profitFactor = grossLoss === 0 ? (grossProfit > 0 ? 99 : 0) : grossProfit / grossLoss;
   const netProfit = cash - initialCapital;
+  const avgTradePct =
+    trades.length > 0 ? trades.reduce((s, t) => s + t.pnlPct, 0) / trades.length : 0;
+
+  let sharpeRatio = 0;
+  if (trades.length >= 2) {
+    const mean = avgTradePct;
+    const variance =
+      trades.reduce((s, t) => s + (t.pnlPct - mean) ** 2, 0) / Math.max(1, trades.length - 1);
+    const std = Math.sqrt(variance);
+    sharpeRatio = std > 0 ? (mean / std) * Math.sqrt(trades.length) : 0;
+  }
 
   return {
     plots,
@@ -335,6 +350,42 @@ export function runVeloScriptBacktest(
     winRatePct: trades.length > 0 ? (winningTrades / trades.length) * 100 : 0,
     profitFactor,
     maxDrawdownPct,
+    sharpeRatio,
+    avgTradePct,
     logs
   };
 }
+
+export function optimizeEmaCross(
+  candles: readonly Candle[],
+  fastList: number[] = [8, 12, 20],
+  slowList: number[] = [26, 50, 100],
+  initialCapital = 10_000
+) {
+  const rows: import("./types.js").OptimizerRow[] = [];
+  for (const fastPeriod of fastList) {
+    for (const slowPeriod of slowList) {
+      if (fastPeriod >= slowPeriod) continue;
+      const code = `
+const fast = ta.ema(close, ${fastPeriod});
+const slow = ta.ema(close, ${slowPeriod});
+for (let i = 1; i < bars.length; i++) {
+  if (ta.crossover(fast, slow, i)) strategy.entry("LONG", i, "EMA Cross");
+  else if (ta.crossunder(fast, slow, i)) strategy.close(i, "EMA Exit");
+}`;
+      const res = runVeloScriptBacktest(candles, code, initialCapital);
+      rows.push({
+        fastPeriod,
+        slowPeriod,
+        netProfitPct: res.netProfitPct,
+        winRatePct: res.winRatePct,
+        profitFactor: res.profitFactor,
+        maxDrawdownPct: res.maxDrawdownPct,
+        totalTrades: res.totalTrades,
+        sharpeRatio: res.sharpeRatio
+      });
+    }
+  }
+  return rows.sort((a, b) => b.netProfitPct - a.netProfitPct);
+}
+

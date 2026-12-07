@@ -21,6 +21,40 @@ export interface DrawingPoint {
   price: number;
 }
 
+export interface RrConfig {
+  accountSize: number;
+  riskPct: number;
+  slPrice: number;
+  tpPrice: number;
+  isIdxStock?: boolean;
+}
+
+export interface PositionSizeResult {
+  riskAmount: number;
+  rewardAmount: number;
+  rrRatio: number;
+  units: number;
+  idxLots: number;
+}
+
+export function calculatePositionSize(params: {
+  entryPrice: number;
+  slPrice: number;
+  tpPrice: number;
+  accountSize: number;
+  riskPct: number;
+  isIdxStock?: boolean;
+}): PositionSizeResult {
+  const riskAmount = Math.max(0, (params.accountSize * params.riskPct) / 100);
+  const slDist = Math.abs(params.entryPrice - params.slPrice);
+  const tpDist = Math.abs(params.tpPrice - params.entryPrice);
+  const rrRatio = slDist > 0 ? tpDist / slDist : 0;
+  const rewardAmount = riskAmount * rrRatio;
+  const units = slDist > 0 ? riskAmount / slDist : 0;
+  const idxLots = params.isIdxStock ? Math.max(1, Math.floor(units / 100)) : 0;
+  return { riskAmount, rewardAmount, rrRatio, units, idxLots };
+}
+
 export interface DrawingObject {
   id: string;
   symbol: string;
@@ -32,6 +66,7 @@ export interface DrawingObject {
   p1: DrawingPoint;
   p2?: DrawingPoint;
   text?: string;
+  rrConfig?: RrConfig;
 }
 
 export interface CoordinateConverter {
@@ -118,21 +153,49 @@ export function renderDrawingsOverlay(
       ctx.fillText(txt, x1 + 8, y1 - 9);
     } else if ((d.type === "long_rr" || d.type === "short_rr") && x1 !== null && y1 !== null) {
       const isLong = d.type === "long_rr";
-      const boxW = 128;
-      const tpH = 60;
-      const slH = 30;
-      const tpY = isLong ? y1 - tpH : y1;
-      const slY = isLong ? y1 : y1 - slH;
+      const boxW = 164;
+      let tpTop = isLong ? y1 - 60 : y1;
+      let tpHeight = 60;
+      let slTop = isLong ? y1 : y1 - 30;
+      let slHeight = 30;
+      let headerLine = `${isLong ? "LONG" : "SHORT"} R:R 2.0`;
+      let sizeLine = "Risk $50 · Size Auto";
+
+      if (d.rrConfig) {
+        const tpY = converter.priceToY(d.rrConfig.tpPrice);
+        const slY = converter.priceToY(d.rrConfig.slPrice);
+        if (tpY !== null && slY !== null) {
+          tpTop = Math.min(y1, tpY);
+          tpHeight = Math.max(18, Math.abs(tpY - y1));
+          slTop = Math.min(y1, slY);
+          slHeight = Math.max(16, Math.abs(slY - y1));
+        }
+        const pos = calculatePositionSize({
+          entryPrice: d.p1.price,
+          slPrice: d.rrConfig.slPrice,
+          tpPrice: d.rrConfig.tpPrice,
+          accountSize: d.rrConfig.accountSize,
+          riskPct: d.rrConfig.riskPct,
+          isIdxStock: d.rrConfig.isIdxStock
+        });
+        headerLine = `${isLong ? "LONG" : "SHORT"} R:R ${pos.rrRatio.toFixed(1)} · +$${pos.rewardAmount.toFixed(0)}`;
+        sizeLine = d.rrConfig.isIdxStock
+          ? `Risk $${pos.riskAmount.toFixed(0)} · ${pos.idxLots} lot`
+          : `Risk $${pos.riskAmount.toFixed(0)} · ${pos.units.toFixed(3)} qty`;
+      }
+
       ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
-      ctx.fillRect(x1, tpY, boxW, tpH);
+      ctx.fillRect(x1, tpTop, boxW, tpHeight);
       ctx.fillStyle = "rgba(239, 68, 68, 0.18)";
-      ctx.fillRect(x1, slY, boxW, slH);
+      ctx.fillRect(x1, slTop, boxW, slHeight);
       ctx.strokeStyle = "#10B981";
-      ctx.strokeRect(x1, tpY, boxW, tpH);
+      ctx.strokeRect(x1, tpTop, boxW, tpHeight);
       ctx.strokeStyle = "#EF4444";
-      ctx.strokeRect(x1, slY, boxW, slH);
+      ctx.strokeRect(x1, slTop, boxW, slHeight);
       ctx.fillStyle = "#E2E8F0";
-      ctx.fillText(`${isLong ? "LONG" : "SHORT"} R:R 2.0`, x1 + 8, (isLong ? tpY : slY) + 15);
+      ctx.fillText(headerLine, x1 + 6, tpTop + 14);
+      ctx.fillStyle = "#FCA5A5";
+      ctx.fillText(sizeLine, x1 + 6, slTop + Math.min(slHeight - 4, 14));
     } else if (d.p2 && x1 !== null && y1 !== null) {
       const x2 = converter.timeToX(d.p2.time);
       const y2 = converter.priceToY(d.p2.price);

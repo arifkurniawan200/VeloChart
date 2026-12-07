@@ -24,8 +24,8 @@ const TOOLS: { id: DrawingToolType; label: string; icon: typeof Crosshair }[] = 
   { id: "channel", label: "Parallel Channel", icon: GitCommitHorizontal },
   { id: "fib", label: "Fib Retracement", icon: Layers },
   { id: "rect", label: "Supply/Demand Box", icon: Square },
-  { id: "long_rr", label: "Long R:R Position", icon: TrendingUp },
-  { id: "short_rr", label: "Short R:R Position", icon: TrendingUp },
+  { id: "long_rr", label: "Smart Long R:R + Position Size", icon: TrendingUp },
+  { id: "short_rr", label: "Smart Short R:R + Position Size", icon: TrendingUp },
   { id: "ruler", label: "Price Ruler (%)", icon: Ruler },
   { id: "callout", label: "Text Callout", icon: Type }
 ];
@@ -36,18 +36,21 @@ export function DrawingRail() {
     magnetMode,
     focusedPane,
     paneSymbols,
+    riskConfig,
     setDrawingTool,
     toggleMagnetMode,
+    setRiskConfig,
     clearDrawingsForSymbol,
     setRightTab
   } = useTerminalStore();
 
   const activeSym = paneSymbols[focusedPane] ?? "BTCUSDT";
+  const showRiskBar = drawingTool === "long_rr" || drawingTool === "short_rr";
 
   return (
     <aside
       aria-label="Drawing tools"
-      className="vc-scrollbar flex w-[46px] flex-col items-center gap-1 overflow-y-auto border-r border-white/10 bg-[#11151E] py-2"
+      className="vc-scrollbar relative flex w-[46px] flex-col items-center gap-1 overflow-y-auto border-r border-white/10 bg-[#11151E] py-2"
     >
       {TOOLS.map((t) => {
         const Icon = t.icon;
@@ -69,6 +72,54 @@ export function DrawingRail() {
           </button>
         );
       })}
+
+      {showRiskBar ? (
+        <div className="fixed bottom-10 left-14 z-40 w-56 rounded-xl border border-white/15 bg-[#11151E] p-3 text-xs shadow-2xl">
+          <div className="vc-mono mb-2 text-[10px] font-bold uppercase text-blue-300">
+            Smart R:R Position Sizer
+          </div>
+          <div className="space-y-2">
+            <label className="flex items-center justify-between gap-2">
+              <span className="text-[#94A3B8]">Account ($)</span>
+              <input
+                type="number"
+                min={100}
+                step={500}
+                value={riskConfig.accountSize}
+                onChange={(e) => setRiskConfig({ accountSize: Number(e.target.value) || 1000 })}
+                className="vc-mono w-24 rounded border border-white/15 bg-[#0B0E14] px-2 py-1 text-right"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2">
+              <span className="text-[#94A3B8]">Risk (%)</span>
+              <input
+                type="number"
+                min={0.25}
+                max={10}
+                step={0.25}
+                value={riskConfig.riskPct}
+                onChange={(e) => setRiskConfig({ riskPct: Number(e.target.value) || 1 })}
+                className="vc-mono w-24 rounded border border-white/15 bg-[#0B0E14] px-2 py-1 text-right"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2">
+              <span className="text-[#94A3B8]">Target R:R</span>
+              <input
+                type="number"
+                min={1}
+                max={10}
+                step={0.5}
+                value={riskConfig.rrMultiple}
+                onChange={(e) => setRiskConfig({ rrMultiple: Number(e.target.value) || 2 })}
+                className="vc-mono w-24 rounded border border-white/15 bg-[#0B0E14] px-2 py-1 text-right"
+              />
+            </label>
+          </div>
+          <div className="mt-2 text-[10px] text-[#64748B]">
+            Klik pada chart untuk meletakkan posisi + lot otomatis.
+          </div>
+        </div>
+      ) : null}
 
       <div className="my-1 h-px w-6 bg-white/10" />
 

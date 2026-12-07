@@ -236,3 +236,117 @@ export function timeframeToMinutes(tf: string): number {
   if (unit === "D") return amount * 1440;
   return amount * 10080;
 }
+
+export type AddonId = "idx_live_pass" | "us_live_pass";
+
+export interface AddonDefinition {
+  id: AddonId;
+  name: string;
+  shortLabel: string;
+  priceUsd: number;
+  priceIdr: number;
+  featureKey: FeatureKey;
+  durationDays: number;
+  description: string;
+}
+
+export const ADDON_CATALOG: Record<AddonId, AddonDefinition> = {
+  idx_live_pass: {
+    id: "idx_live_pass",
+    name: "IDX Real-Time Feed Pass (BEI)",
+    shortLabel: "IDX Live Pass",
+    priceUsd: 5,
+    priceIdr: 79_000,
+    featureKey: "idx_realtime_feed",
+    durationDays: 30,
+    description: "Hilangkan delay 15 menit saham Indonesia (BBCA, BBRI, TLKM, BMRI) dengan feed real-time BEI 30 hari."
+  },
+  us_live_pass: {
+    id: "us_live_pass",
+    name: "US Real-Time Consolidated Pass",
+    shortLabel: "US Live Pass",
+    priceUsd: 7,
+    priceIdr: 109_000,
+    featureKey: "us_realtime_feed",
+    durationDays: 30,
+    description: "Stream harga real-time NASDAQ & NYSE (NVDA, AAPL, TSLA, SPY) selama 30 hari."
+  }
+};
+
+export interface UpgradeTriggerCopy {
+  title: string;
+  pitch: string;
+  recommendedPlan: Exclude<PlanId, "free">;
+  recommendedAddon?: AddonId;
+}
+
+export const UPGRADE_TRIGGERS: Record<FeatureKey, UpgradeTriggerCopy> = {
+  max_indicators_per_chart: {
+    title: "Buka Hingga 25–Unlimited Indikator per Chart",
+    pitch: "Pasang EMA stack, Bollinger, VWAP, Supertrend, RSI, dan MACD bersamaan tanpa limit.",
+    recommendedPlan: "pro"
+  },
+  max_charts_per_layout: {
+    title: "Analisis Multi-Aset dengan 4–8 Pane Sekaligus",
+    pitch: "Buka grid 2×2 hingga 4×2 dengan Sync Crosshair, Symbol, Interval, dan Drawings.",
+    recommendedPlan: "pro"
+  },
+  max_drawings_per_symbol: {
+    title: "Simpan Gambar & Setup Smart R:R Tanpa Batas",
+    pitch: "Cloud sync seluruh trendline, Fib retracement, supply/demand box, dan posisi R:R.",
+    recommendedPlan: "pro"
+  },
+  historical_bars_limit: {
+    title: "Akses 50.000–Unlimited Candle Historis",
+    pitch: "Backtest strategi VeloScript dan latihan replay lebih dalam tanpa terpotong histori.",
+    recommendedPlan: "pro"
+  },
+  bar_replay_min_timeframe: {
+    title: "Latihan Intraday Bar Replay 1m+ & Prop Challenge",
+    pitch: "Uji eksekusi scalping di timeframe 1m, 5m, dan 15m lengkap dengan evaluasi Prop-Firm.",
+    recommendedPlan: "pro"
+  },
+  custom_timeframes_enabled: {
+    title: "Buka Custom Timeframe (3m, 7m, 45m, 2H)",
+    pitch: "Lihat struktur pasar pada interval presisi yang tidak tersedia di chart standar.",
+    recommendedPlan: "pro"
+  },
+  custom_scripts_enabled: {
+    title: "VeloScript IDE, Optimizer & Strategy Tear Sheet",
+    pitch: "Tulis strategi Pine-style, optimasi parameter EMA, dan plot marker langsung ke chart.",
+    recommendedPlan: "pro"
+  },
+  max_active_alerts: {
+    title: "Aktifkan 100–Unlimited Real-Time Alerts",
+    pitch: "Pantau puluhan saham IDX, Crypto, dan Forex secara otomatis 24/7.",
+    recommendedPlan: "pro"
+  },
+  webhooks_enabled: {
+    title: "Otomasi Bot Trading via Telegram, Discord & JSON Webhook",
+    pitch: "Kirim sinyal 3Commas, Cornix, atau grup VIP Telegram dalam latensi < 50 ms.",
+    recommendedPlan: "pro"
+  },
+  idx_realtime_feed: {
+    title: "Aktifkan Feed Real-Time Saham Indonesia (BEI)",
+    pitch: "Tanpa delay 15 menit! Pilih IDX Live Pass Rp79rb/bln atau paket Elite (sudah termasuk).",
+    recommendedPlan: "elite",
+    recommendedAddon: "idx_live_pass"
+  },
+  us_realtime_feed: {
+    title: "Aktifkan Feed Real-Time NASDAQ / NYSE",
+    pitch: "Eksekusi presisi pada NVDA, AAPL, TSLA, SPY dengan US Live Pass atau paket Elite.",
+    recommendedPlan: "elite",
+    recommendedAddon: "us_live_pass"
+  },
+  desktop_multi_monitor: {
+    title: "Detach Chart ke Multi-Monitor (Tauri Desktop)",
+    pitch: "Tarik chart ke monitor kedua/ketiga dengan RAM 3× lebih ringan dibanding TradingView Desktop.",
+    recommendedPlan: "pro"
+  },
+  ads_disabled: {
+    title: "Fokus Penuh 100% Tanpa Iklan & Banner",
+    pitch: "Nikmati ruang kerja terminal bersih di Web dan Desktop App.",
+    recommendedPlan: "pro"
+  }
+};
+

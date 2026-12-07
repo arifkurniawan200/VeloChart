@@ -26,6 +26,8 @@ export interface AdminUserRecord {
   vip: boolean;
   vipTier: PlanId;
   vipExpiryLabel: string;
+  trialTier?: PlanId | null;
+  trialExpiresAt?: string | null;
   discountPct: number;
   overrides: FeatureOverrideRecord[];
   reason: string;
@@ -37,7 +39,29 @@ export interface AdminPromoRecord {
   redeemedCount: number;
   maxRedemptions: number;
   targetPlanLabel: string;
+  affiliateName?: string;
+  affiliateEmail?: string;
+  commissionPct?: number;
+  attributedRevenueUsd?: number;
   isActive: boolean;
+}
+
+export interface AdminAffiliatePartner {
+  code: string;
+  affiliateName: string;
+  affiliateEmail: string;
+  discountPct: number;
+  commissionPct: number;
+  redeemedCount: number;
+  attributedRevenueUsd: number;
+  commissionDueUsd: number;
+  isActive: boolean;
+}
+
+export interface AdminAffiliateSummary {
+  partners: AdminAffiliatePartner[];
+  totalRevenueUsd: number;
+  totalCommissionUsd: number;
 }
 
 export interface AdminAuditRecord {
@@ -58,6 +82,7 @@ export interface AdminBootstrapData {
   matrix: PlanFeatureMatrix;
   users: AdminUserRecord[];
   promos: AdminPromoRecord[];
+  affiliates: AdminAffiliateSummary;
   auditLogs: AdminAuditRecord[];
 }
 
@@ -143,9 +168,60 @@ export const INITIAL_USERS: AdminUserRecord[] = [
 ];
 
 export const INITIAL_PROMOS: AdminPromoRecord[] = [
-  { code: "EARLYBIRD50", discountValue: 50, redeemedCount: 142, maxRedemptions: 200, targetPlanLabel: "Pro / Elite", isActive: true },
-  { code: "IDXTRADER25", discountValue: 25, redeemedCount: 68, maxRedemptions: 500, targetPlanLabel: "Elite", isActive: true },
-  { code: "LAUNCHFREE", discountValue: 100, redeemedCount: 50, maxRedemptions: 50, targetPlanLabel: "Pro (30d)", isActive: false }
+  {
+    code: "INDOQUANT25",
+    discountValue: 25,
+    redeemedCount: 18,
+    maxRedemptions: 300,
+    targetPlanLabel: "Pro / Elite + Add-ons",
+    affiliateName: "IndoQuant Academy",
+    affiliateEmail: "kol@indoquant.id",
+    commissionPct: 25,
+    attributedRevenueUsd: 432,
+    isActive: true
+  },
+  {
+    code: "SCALPERPRO20",
+    discountValue: 20,
+    redeemedCount: 9,
+    maxRedemptions: 250,
+    targetPlanLabel: "Pro / Elite",
+    affiliateName: "ScalperPro ID",
+    affiliateEmail: "partner@scalperpro.id",
+    commissionPct: 20,
+    attributedRevenueUsd: 216,
+    isActive: true
+  },
+  {
+    code: "EARLYBIRD50",
+    discountValue: 50,
+    redeemedCount: 142,
+    maxRedemptions: 200,
+    targetPlanLabel: "Pro / Elite",
+    commissionPct: 0,
+    attributedRevenueUsd: 0,
+    isActive: true
+  },
+  {
+    code: "IDXTRADER25",
+    discountValue: 25,
+    redeemedCount: 68,
+    maxRedemptions: 500,
+    targetPlanLabel: "Elite",
+    commissionPct: 0,
+    attributedRevenueUsd: 0,
+    isActive: true
+  },
+  {
+    code: "LAUNCHFREE",
+    discountValue: 100,
+    redeemedCount: 50,
+    maxRedemptions: 50,
+    targetPlanLabel: "Pro (30d)",
+    commissionPct: 0,
+    attributedRevenueUsd: 0,
+    isActive: false
+  }
 ];
 
 export const INITIAL_AUDIT: AdminAuditRecord[] = [
@@ -153,6 +229,33 @@ export const INITIAL_AUDIT: AdminAuditRecord[] = [
   { id: 2, timestamp: new Date(Date.now() - 1800_000).toISOString(), admin: "owner@velochart.io", action: "OVERRIDE_SET", targetId: "bima@bot.dev", detail: "max_indicators_per_chart = 1 (Abuse cap)" },
   { id: 1, timestamp: new Date(Date.now() - 3600_000).toISOString(), admin: "owner@velochart.io", action: "MATRIX_PUBLISHED", targetId: "all_plans", detail: "Launch Mode Unlimited Matrix active" }
 ];
+
+export function computeLocalAffiliates(promos: AdminPromoRecord[]): AdminAffiliateSummary {
+  const partners: AdminAffiliatePartner[] = promos
+    .filter((p) => Boolean(p.affiliateName) || (p.commissionPct ?? 0) > 0)
+    .map((p) => {
+      const revenue = p.attributedRevenueUsd ?? 0;
+      const commPct = p.commissionPct ?? 0;
+      return {
+        code: p.code,
+        affiliateName: p.affiliateName ?? "Partner",
+        affiliateEmail: p.affiliateEmail ?? "",
+        discountPct: p.discountValue,
+        commissionPct: commPct,
+        redeemedCount: p.redeemedCount,
+        attributedRevenueUsd: revenue,
+        commissionDueUsd: Number(((revenue * commPct) / 100).toFixed(2)),
+        isActive: p.isActive
+      };
+    });
+  const totalRevenueUsd = Number(
+    partners.reduce((s, p) => s + p.attributedRevenueUsd, 0).toFixed(2)
+  );
+  const totalCommissionUsd = Number(
+    partners.reduce((s, p) => s + p.commissionDueUsd, 0).toFixed(2)
+  );
+  return { partners, totalRevenueUsd, totalCommissionUsd };
+}
 
 export function computeUserPreview(
   user: AdminUserRecord,
@@ -164,6 +267,14 @@ export function computeUserPreview(
   }
   if (user.plan !== "free") {
     subs.push({ planId: user.plan, grantType: "paid", status: "active" });
+  }
+  if (user.trialTier) {
+    subs.push({
+      planId: user.trialTier,
+      grantType: "trial",
+      status: "active",
+      expiresAt: user.trialExpiresAt ?? undefined
+    });
   }
   const discount: UserDiscountRecord | null =
     user.discountPct > 0
@@ -181,12 +292,13 @@ export function computeUserPreview(
 
 export async function loadAdminBootstrap(): Promise<AdminBootstrapData> {
   try {
-    const [ovRes, matRes, usrRes, prmRes, audRes] = await Promise.all([
+    const [ovRes, matRes, usrRes, prmRes, audRes, affRes] = await Promise.all([
       fetch(`${CORE_API_URL}/api/admin/overview`),
       fetch(`${CORE_API_URL}/api/admin/matrix`),
       fetch(`${CORE_API_URL}/api/admin/users`),
       fetch(`${CORE_API_URL}/api/admin/promos`),
-      fetch(`${CORE_API_URL}/api/admin/audit-logs`)
+      fetch(`${CORE_API_URL}/api/admin/audit-logs`),
+      fetch(`${CORE_API_URL}/api/admin/affiliates`)
     ]);
     if (!ovRes.ok || !matRes.ok) throw new Error("API unavailable");
     const [ov, mat, usr, prm, aud] = await Promise.all([
@@ -196,6 +308,10 @@ export async function loadAdminBootstrap(): Promise<AdminBootstrapData> {
       prmRes.json(),
       audRes.json()
     ]);
+    const affiliates: AdminAffiliateSummary = affRes.ok
+      ? await affRes.json()
+      : computeLocalAffiliates(prm.promos ?? INITIAL_PROMOS);
+
     return {
       connectedToApi: true,
       presetMode: ov.presetMode ?? "launch",
@@ -205,6 +321,7 @@ export async function loadAdminBootstrap(): Promise<AdminBootstrapData> {
       matrix: mat.matrix,
       users: usr.users,
       promos: prm.promos,
+      affiliates,
       auditLogs: aud.auditLogs
     };
   } catch {
@@ -221,6 +338,7 @@ export async function loadAdminBootstrap(): Promise<AdminBootstrapData> {
       },
       users: INITIAL_USERS,
       promos: INITIAL_PROMOS,
+      affiliates: computeLocalAffiliates(INITIAL_PROMOS),
       auditLogs: INITIAL_AUDIT
     };
   }
@@ -275,15 +393,49 @@ export async function apiSaveUserAccess(user: AdminUserRecord): Promise<void> {
   }).catch(() => {});
 }
 
+export async function apiStartReverseTrial(
+  userId: string,
+  days = 7
+): Promise<{ trialTier: PlanId; trialExpiresAt: string } | null> {
+  try {
+    const res = await fetch(`${CORE_API_URL}/api/billing/reverse-trial`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, days })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      return {
+        trialTier: data.trialTier ?? "pro",
+        trialExpiresAt: data.trialExpiresAt ?? new Date(Date.now() + days * 86400_000).toISOString()
+      };
+    }
+  } catch {
+    // standalone fallback below
+  }
+  return {
+    trialTier: "pro",
+    trialExpiresAt: new Date(Date.now() + days * 86400_000).toISOString()
+  };
+}
+
 export async function apiCreatePromo(
   code: string,
   discountValue: number,
-  maxRedemptions: number
+  maxRedemptions: number,
+  affiliate?: { affiliateName?: string; affiliateEmail?: string; commissionPct?: number }
 ): Promise<void> {
   await fetch(`${CORE_API_URL}/api/admin/promos`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code, discountValue, maxRedemptions })
+    body: JSON.stringify({
+      code,
+      discountValue,
+      maxRedemptions,
+      affiliateName: affiliate?.affiliateName || undefined,
+      affiliateEmail: affiliate?.affiliateEmail || undefined,
+      commissionPct: affiliate?.commissionPct ?? 0
+    })
   }).catch(() => {});
 }
 

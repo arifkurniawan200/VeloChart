@@ -10,8 +10,9 @@ import { ReplayPaperBar } from "./components/ReplayPaperBar.js";
 import { RightRail } from "./components/RightRail.js";
 import { StatusBar } from "./components/StatusBar.js";
 import { TopToolbar } from "./components/TopToolbar.js";
+import { UpgradePaywallModal } from "./components/UpgradePaywallModal.js";
 import { VeloScriptModal } from "./components/VeloScriptModal.js";
-import { CORE_API_URL, marketFeed } from "./services/marketRuntime.js";
+import { CORE_API_URL, capturePaneSnapshot, marketFeed } from "./services/marketRuntime.js";
 import { useTerminalStore } from "./store/useTerminalStore.js";
 
 export function App() {
@@ -22,8 +23,29 @@ export function App() {
   const setEntitlementsState = useTerminalStore((s) => s.setEntitlementsState);
 
   useEffect(() => {
+    useTerminalStore.getState().hydrateFromShareHash();
     marketFeed.startSimulator(450);
     return () => marketFeed.stopSimulator();
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        const st = useTerminalStore.getState();
+        const dataUrl = capturePaneSnapshot(st.focusedPane);
+        if (!dataUrl) return;
+        const sym = st.paneSymbols[st.focusedPane] ?? "BTCUSDT";
+        const tf = st.paneTimeframes[st.focusedPane] ?? "15m";
+        const a = document.createElement("a");
+        a.href = dataUrl;
+        a.download = `velochart-${sym}-${tf}.png`;
+        a.click();
+        st.showToast(`Exported branded snapshot (${sym} · ${tf})`);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   useEffect(() => {
@@ -85,6 +107,7 @@ export function App() {
         <IndicatorsModal />
         <VeloScriptModal />
         <AlertModal />
+        <UpgradePaywallModal />
         <Toast message={toastMessage} visible={Boolean(toastMessage)} />
       </div>
     </EntitlementProvider>

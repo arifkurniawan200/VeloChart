@@ -80,4 +80,65 @@ describe("@velochart/core-api", () => {
     expect(chk.finalAmount).toBe(99500);
     expect(chk.paymentMethods).toContain("qris");
   });
+
+  it("handles 7-day reverse trial, IDX Live Pass checkout, KOL commission, and bot test-webhook", async () => {
+    const app = createCoreApp();
+
+    // Switch to monetization mode so u3 is on Free tier
+    await app.request("/api/admin/matrix/preset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ preset: "monetization" })
+    });
+
+    // 1. 7-Day Reverse Trial lifts Free user u3 to Pro
+    const trialRes = await app.request("/api/billing/reverse-trial", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: "u3", days: 7 })
+    });
+    expect(trialRes.status).toBe(200);
+    const trialJson = await trialRes.json();
+    expect(trialJson.resolved.effectivePlan).toBe("pro");
+    expect(trialJson.resolved.grantType).toBe("trial");
+    expect(trialJson.resolved.entitlements.webhooks_enabled).toBe(true);
+
+    // 2. Complete checkout for IDX Live Pass with KOL promo INDOQUANT25
+    const completeRes = await app.request("/api/billing/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: "u3",
+        addonId: "idx_live_pass",
+        provider: "midtrans",
+        currency: "IDR",
+        promoCode: "INDOQUANT25"
+      })
+    });
+    expect(completeRes.status).toBe(200);
+    const compJson = await completeRes.json();
+    expect(compJson.resolved.entitlements.idx_realtime_feed).toBe(true);
+    expect(compJson.resolved.provenance.idx_realtime_feed).toBe("override");
+
+    // 3. Affiliate summary reflects attributed revenue & redemption
+    const affRes = await app.request("/api/admin/affiliates");
+    const affJson = await affRes.json();
+    const indo = affJson.partners.find((p: { code: string }) => p.code === "INDOQUANT25");
+    expect(indo.redeemedCount).toBe(35);
+    expect(indo.commissionDueUsd).toBeGreaterThan(75);
+
+    // 4. Test webhook template preview
+    const hookRes = await app.request("/api/alerts/test-webhook", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        symbol: "BTCUSDT",
+        price: 98500,
+        template: "3commas"
+      })
+    });
+    expect(hookRes.status).toBe(200);
+    const hookJson = await hookRes.json();
+    expect(hookJson.payload.action).toBe("start_deal");
+  });
 });

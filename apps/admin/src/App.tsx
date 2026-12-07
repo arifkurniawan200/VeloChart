@@ -16,22 +16,26 @@ import {
   apiPublishMatrix,
   apiSaveUserAccess,
   apiSetPreset,
+  apiStartReverseTrial,
   apiTogglePromo,
   apiUpdateMatrixCell,
+  computeLocalAffiliates,
   computeUserPreview,
   loadAdminBootstrap,
+  type AdminAffiliateSummary,
   type AdminAuditRecord,
   type AdminPromoRecord,
   type AdminUserRecord
 } from "./api/client.js";
 
-type AdminView = "matrix" | "users" | "promos" | "audit";
+type AdminView = "matrix" | "users" | "promos" | "affiliates" | "audit";
 type UserFilter = "all" | "paid" | "vip" | "override";
 
 const VIEW_TITLES: Record<AdminView, string> = {
   matrix: "Feature Matrix & Pricing Plans",
   users: "Users, Free VIP Grants & Overrides",
   promos: "Promo Codes & Personal Discounts",
+  affiliates: "KOL Affiliate Partners & Reverse Trials",
   audit: "Immutable Entitlement Audit Log"
 };
 
@@ -44,6 +48,9 @@ export function App() {
   const [matrix, setMatrix] = useState<PlanFeatureMatrix | null>(null);
   const [users, setUsers] = useState<AdminUserRecord[]>(INITIAL_USERS);
   const [promos, setPromos] = useState<AdminPromoRecord[]>(INITIAL_PROMOS);
+  const [affiliates, setAffiliates] = useState<AdminAffiliateSummary>(() =>
+    computeLocalAffiliates(INITIAL_PROMOS)
+  );
   const [auditLogs, setAuditLogs] = useState<AdminAuditRecord[]>(INITIAL_AUDIT);
 
   const [userSearch, setUserSearch] = useState("");
@@ -53,6 +60,8 @@ export function App() {
   const [promoCodeInput, setPromoCodeInput] = useState("");
   const [promoPctInput, setPromoPctInput] = useState(30);
   const [promoMaxInput, setPromoMaxInput] = useState(100);
+  const [promoAffiliateName, setPromoAffiliateName] = useState("");
+  const [promoCommissionPct, setPromoCommissionPct] = useState(20);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -69,6 +78,7 @@ export function App() {
       setMatrix(data.matrix);
       setUsers(data.users);
       setPromos(data.promos);
+      setAffiliates(data.affiliates);
       setAuditLogs(data.auditLogs);
     });
   }, []);
@@ -166,31 +176,69 @@ export function App() {
     setEditingUser(null);
   };
 
+  const handleStartReverseTrial = async (user: AdminUserRecord) => {
+    const res = await apiStartReverseTrial(user.id, 7);
+    if (!res) return;
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === user.id
+          ? {
+              ...u,
+              trialTier: res.trialTier,
+              trialExpiresAt: res.trialExpiresAt,
+              reason: u.reason || "7-Day Pro Reverse Trial"
+            }
+          : u
+      )
+    );
+    pushAudit(
+      "REVERSE_TRIAL_STARTED",
+      user.email,
+      `7-day ${res.trialTier.toUpperCase()} trial active until ${res.trialExpiresAt.slice(0, 10)}`
+    );
+    showToast(`Started 7-day Pro Reverse Trial for ${user.name}`);
+  };
+
   const handleCreatePromo = async () => {
     const code = promoCodeInput.trim().toUpperCase();
     if (!code) return;
-    await apiCreatePromo(code, promoPctInput, promoMaxInput);
-    setPromos((prev) => [
+    const affiliateName = promoAffiliateName.trim() || undefined;
+    const commissionPct = affiliateName ? promoCommissionPct : 0;
+    await apiCreatePromo(code, promoPctInput, promoMaxInput, {
+      affiliateName,
+      commissionPct
+    });
+    const nextPromos: AdminPromoRecord[] = [
       {
         code,
         discountValue: promoPctInput,
         redeemedCount: 0,
         maxRedemptions: promoMaxInput,
         targetPlanLabel: "Pro / Elite",
+        affiliateName,
+        commissionPct,
+        attributedRevenueUsd: 0,
         isActive: true
       },
-      ...prev
-    ]);
+      ...promos
+    ];
+    setPromos(nextPromos);
+    setAffiliates(computeLocalAffiliates(nextPromos));
     setPromoCodeInput("");
-    pushAudit("PROMO_CREATED", code, `${promoPctInput}% off, max ${promoMaxInput} uses`);
+    setPromoAffiliateName("");
+    pushAudit(
+      "PROMO_CREATED",
+      code,
+      `${promoPctInput}% off, max ${promoMaxInput} uses${affiliateName ? ` (KOL: ${affiliateName} ${commissionPct}%)` : ""}`
+    );
     showToast(`Created promo ${code}`);
   };
 
   const handleTogglePromo = async (code: string) => {
     await apiTogglePromo(code);
-    setPromos((prev) =>
-      prev.map((p) => (p.code === code ? { ...p, isActive: !p.isActive } : p))
-    );
+    const nextPromos = promos.map((p) => (p.code === code ? { ...p, isActive: !p.isActive } : p));
+    setPromos(nextPromos);
+    setAffiliates(computeLocalAffiliates(nextPromos));
     pushAudit("PROMO_TOGGLED", code, "Toggled coupon active status");
   };
 
@@ -216,6 +264,7 @@ export function App() {
               ["matrix", "Feature Matrix & Plans", "13"],
               ["users", "Users, VIP & Overrides", String(users.length)],
               ["promos", "Promo Codes & Discounts", String(promos.length)],
+              ["affiliates", "KOL Affiliates & Trials", String(affiliates.partners.length)],
               ["audit", "Entitlement Audit Log", String(auditLogs.length)]
             ] as [AdminView, string, string][]
           ).map(([id, label, count]) => (
@@ -460,15 +509,21 @@ export function App() {
                         </Badge>
                       </td>
                       <td className="px-3 py-3">
-                        {u.vip ? (
-                          <Badge variant="vip">
-                            VIP {u.vipTier.toUpperCase()} · {u.vipExpiryLabel}
-                          </Badge>
-                        ) : u.discountPct > 0 ? (
-                          <Badge variant="override">{u.discountPct}% OFF</Badge>
-                        ) : (
-                          <span className="text-xs text-[#64748B]">None</span>
-                        )}
+                        <div className="flex flex-wrap items-center gap-1">
+                          {u.vip ? (
+                            <Badge variant="vip">
+                              VIP {u.vipTier.toUpperCase()} · {u.vipExpiryLabel}
+                            </Badge>
+                          ) : u.trialTier ? (
+                            <Badge variant="paid">
+                              TRIAL {u.trialTier.toUpperCase()} (7d)
+                            </Badge>
+                          ) : u.discountPct > 0 ? (
+                            <Badge variant="override">{u.discountPct}% OFF</Badge>
+                          ) : (
+                            <span className="text-xs text-[#64748B]">None</span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-3 py-3">
                         {u.overrides.length > 0 ? (
@@ -487,9 +542,19 @@ export function App() {
                         )}
                       </td>
                       <td className="px-3 py-3">
-                        <Button size="sm" onClick={() => setEditingUser({ ...u })}>
-                          Manage Access
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Button size="sm" onClick={() => setEditingUser({ ...u })}>
+                            Manage Access
+                          </Button>
+                          {u.plan === "free" && !u.vip ? (
+                            <Button
+                              size="sm"
+                              onClick={() => void handleStartReverseTrial(u)}
+                            >
+                              7d Pro Trial
+                            </Button>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -503,7 +568,7 @@ export function App() {
         {view === "promos" ? (
           <section className="space-y-4">
             <div className="rounded-2xl border border-white/10 bg-[#11151E] p-5">
-              <div className="mb-3 font-bold">Create Promo Code</div>
+              <div className="mb-3 font-bold">Create Promo / KOL Affiliate Code</div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <input
                   type="text"
@@ -530,6 +595,22 @@ export function App() {
                   className="vc-mono w-24 rounded-lg border border-white/15 bg-[#0B0E14] px-3 py-2 text-xs"
                 />
                 <span className="vc-mono text-xs text-[#94A3B8]">max uses</span>
+                <input
+                  type="text"
+                  value={promoAffiliateName}
+                  onChange={(e) => setPromoAffiliateName(e.target.value)}
+                  placeholder="KOL Partner (optional)"
+                  className="w-40 rounded-lg border border-white/15 bg-[#0B0E14] px-3 py-2 text-xs"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  value={promoCommissionPct}
+                  onChange={(e) => setPromoCommissionPct(Number(e.target.value))}
+                  className="vc-mono w-20 rounded-lg border border-white/15 bg-[#0B0E14] px-3 py-2 text-xs"
+                />
+                <span className="vc-mono text-xs text-[#94A3B8]">% comm</span>
                 <Button variant="primary" onClick={() => void handleCreatePromo()}>
                   + Create Coupon
                 </Button>
@@ -550,7 +631,14 @@ export function App() {
                 <tbody className="divide-y divide-white/10 text-sm">
                   {promos.map((p) => (
                     <tr key={p.code}>
-                      <td className="vc-mono px-3 py-3 font-bold">{p.code}</td>
+                      <td className="vc-mono px-3 py-3 font-bold">
+                        {p.code}
+                        {p.affiliateName ? (
+                          <span className="ml-2 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-normal text-blue-300">
+                            {p.affiliateName}
+                          </span>
+                        ) : null}
+                      </td>
                       <td className="vc-mono px-3 py-3">{p.discountValue}% OFF</td>
                       <td className="vc-mono px-3 py-3">
                         {p.redeemedCount} / {p.maxRedemptions}
@@ -571,7 +659,96 @@ export function App() {
           </section>
         ) : null}
 
-        {/* VIEW 4: Immutable Audit Log */}
+        {/* VIEW 4: KOL Affiliates & Reverse Trials */}
+        {view === "affiliates" ? (
+          <section className="space-y-4">
+            <div className="grid grid-cols-4 gap-3.5 max-lg:grid-cols-2 max-sm:grid-cols-1">
+              <div className="rounded-xl border border-white/10 bg-[#11151E] p-4">
+                <div className="text-xs text-[#94A3B8]">Active KOL Partners</div>
+                <div className="vc-mono mt-1 text-2xl font-bold">{affiliates.partners.length}</div>
+                <div className="vc-mono mt-1 text-[11px] text-blue-300">
+                  Promo Attribution Engine
+                </div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[#11151E] p-4">
+                <div className="text-xs text-[#94A3B8]">Attributed Revenue</div>
+                <div className="vc-mono mt-1 text-2xl font-bold text-emerald-400">
+                  ${affiliates.totalRevenueUsd.toFixed(2)}
+                </div>
+                <div className="vc-mono mt-1 text-[11px] text-[#94A3B8]">
+                  Paid upgrades via KOL codes
+                </div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[#11151E] p-4">
+                <div className="text-xs text-[#94A3B8]">Commission Payout Due</div>
+                <div className="vc-mono mt-1 text-2xl font-bold text-amber-300">
+                  ${affiliates.totalCommissionUsd.toFixed(2)}
+                </div>
+                <div className="vc-mono mt-1 text-[11px] text-[#94A3B8]">
+                  20%–25% recurring revenue share
+                </div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[#11151E] p-4">
+                <div className="text-xs text-[#94A3B8]">Active Reverse Trials</div>
+                <div className="vc-mono mt-1 text-2xl font-bold">
+                  {users.filter((u) => Boolean(u.trialTier)).length}
+                </div>
+                <div className="vc-mono mt-1 text-[11px] text-blue-300">
+                  7-day Pro auto-onboarding
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-[#11151E] p-5">
+              <h2 className="mb-3 text-sm font-bold">KOL Partner Attribution &amp; Commissions</h2>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[680px] border-collapse">
+                  <thead>
+                    <tr className="vc-mono border-b border-white/10 text-left text-[11px] uppercase text-[#64748B]">
+                      <th className="px-3 py-2">Promo Code</th>
+                      <th className="px-3 py-2">KOL Partner</th>
+                      <th className="px-3 py-2">Discount</th>
+                      <th className="px-3 py-2">Comm %</th>
+                      <th className="px-3 py-2">Redemptions</th>
+                      <th className="px-3 py-2">Attributed Rev</th>
+                      <th className="px-3 py-2">Commission Due</th>
+                      <th className="px-3 py-2">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/10 text-sm">
+                    {affiliates.partners.map((p) => (
+                      <tr key={p.code}>
+                        <td className="vc-mono px-3 py-3 font-bold text-blue-300">{p.code}</td>
+                        <td className="px-3 py-3">
+                          <div className="font-semibold text-[#F1F5F9]">{p.affiliateName}</div>
+                          <div className="vc-mono text-[11px] text-[#64748B]">
+                            {p.affiliateEmail || "partner@velochart.io"}
+                          </div>
+                        </td>
+                        <td className="vc-mono px-3 py-3">{p.discountPct}% OFF</td>
+                        <td className="vc-mono px-3 py-3">{p.commissionPct}%</td>
+                        <td className="vc-mono px-3 py-3">{p.redeemedCount}</td>
+                        <td className="vc-mono px-3 py-3 text-emerald-400">
+                          ${p.attributedRevenueUsd.toFixed(2)}
+                        </td>
+                        <td className="vc-mono px-3 py-3 text-amber-300">
+                          ${p.commissionDueUsd.toFixed(2)}
+                        </td>
+                        <td className="px-3 py-3">
+                          <Badge variant={p.isActive ? "vip" : "restricted"}>
+                            {p.isActive ? "ACTIVE" : "PAUSED"}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* VIEW 5: Immutable Audit Log */}
         {view === "audit" ? (
           <section className="rounded-2xl border border-white/10 bg-[#11151E] p-5">
             <h2 className="mb-3 text-sm font-bold">Immutable Entitlement Audit Log</h2>

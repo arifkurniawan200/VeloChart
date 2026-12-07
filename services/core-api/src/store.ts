@@ -1,8 +1,10 @@
 import {
+  ADDON_CATALOG,
   LAUNCH_MODE_MATRIX,
   MONETIZATION_MATRIX,
   PLANS,
   resolveUserEntitlements,
+  type AddonId,
   type FeatureKey,
   type FeatureOverrideRecord,
   type FeatureValueMap,
@@ -22,6 +24,8 @@ export interface ManagedUser {
   vipTier: PlanId;
   vipExpiresAt: string | null;
   vipExpiryLabel: string;
+  trialTier?: PlanId | null;
+  trialExpiresAt?: string | null;
   discountPct: number;
   overrides: FeatureOverrideRecord[];
   reason: string;
@@ -35,6 +39,10 @@ export interface PromoCodeRecord {
   redeemedCount: number;
   targetPlanLabel: string;
   targetPlanId: PlanId | null;
+  affiliateName?: string;
+  affiliateEmail?: string;
+  commissionPct: number;
+  attributedRevenueUsd: number;
   isActive: boolean;
 }
 
@@ -188,6 +196,8 @@ export class CoreApiStore {
       redeemedCount: 142,
       targetPlanLabel: "Pro / Elite",
       targetPlanId: "pro",
+      commissionPct: 0,
+      attributedRevenueUsd: 0,
       isActive: true
     },
     {
@@ -198,6 +208,36 @@ export class CoreApiStore {
       redeemedCount: 68,
       targetPlanLabel: "Elite",
       targetPlanId: "elite",
+      commissionPct: 0,
+      attributedRevenueUsd: 0,
+      isActive: true
+    },
+    {
+      code: "INDOQUANT25",
+      discountType: "percent",
+      discountValue: 25,
+      maxRedemptions: 1000,
+      redeemedCount: 34,
+      targetPlanLabel: "Pro / Elite / Add-on",
+      targetPlanId: "pro",
+      affiliateName: "Raka · IndoQuant",
+      affiliateEmail: "raka@indoquant.id",
+      commissionPct: 25,
+      attributedRevenueUsd: 306,
+      isActive: true
+    },
+    {
+      code: "SCALPERPRO20",
+      discountType: "percent",
+      discountValue: 20,
+      maxRedemptions: 500,
+      redeemedCount: 19,
+      targetPlanLabel: "Pro",
+      targetPlanId: "pro",
+      affiliateName: "Kevin · Scalp.io",
+      affiliateEmail: "kevin@scalp.io",
+      commissionPct: 20,
+      attributedRevenueUsd: 182.4,
       isActive: true
     },
     {
@@ -208,6 +248,8 @@ export class CoreApiStore {
       redeemedCount: 50,
       targetPlanLabel: "Pro (30d)",
       targetPlanId: "pro",
+      commissionPct: 0,
+      attributedRevenueUsd: 0,
       isActive: false
     }
   ];
@@ -335,6 +377,14 @@ export class CoreApiStore {
         planId: user.plan,
         grantType: "paid",
         status: "active"
+      });
+    }
+    if (user.trialTier) {
+      subscriptions.push({
+        planId: user.trialTier,
+        grantType: "trial",
+        status: "active",
+        expiresAt: user.trialExpiresAt ?? null
       });
     }
 
@@ -466,13 +516,24 @@ export class CoreApiStore {
 
   calculateCheckout(params: {
     userId: string;
-    planId: Exclude<PlanId, "free">;
+    planId?: Exclude<PlanId, "free">;
+    addonId?: AddonId;
     provider: "midtrans" | "xendit" | "stripe";
     currency: "IDR" | "USD";
     promoCode?: string;
   }) {
-    const plan = PLANS[params.planId];
-    const baseAmount = params.currency === "IDR" ? plan.priceIdr : plan.priceUsd;
+    const isAddon = Boolean(params.addonId);
+    const addon = params.addonId ? ADDON_CATALOG[params.addonId] : null;
+    const plan = PLANS[params.planId ?? "pro"];
+    const baseAmount = addon
+      ? params.currency === "IDR"
+        ? addon.priceIdr
+        : addon.priceUsd
+      : params.currency === "IDR"
+        ? plan.priceIdr
+        : plan.priceUsd;
+    const baseUsd = addon ? addon.priceUsd : plan.priceUsd;
+
     const user = this.users.find((u) => u.id === params.userId);
     const personalPct = user?.discountPct ?? 0;
 
@@ -489,26 +550,178 @@ export class CoreApiStore {
       }
     }
 
-    // Apply best discount percentage between personal discount and promo code
     const bestPct = Math.min(100, Math.max(personalPct, promoPct));
     const discountAmount = Number(((baseAmount * bestPct) / 100).toFixed(2));
     const finalAmount = Math.max(0, Number((baseAmount - discountAmount).toFixed(2)));
+    const finalUsd = Number((baseUsd * (1 - bestPct / 100)).toFixed(2));
 
     return {
       checkoutId: `chk_${Date.now()}`,
       provider: params.provider,
-      planId: params.planId,
+      itemType: isAddon ? "addon" : "plan",
+      planId: addon ? undefined : (params.planId ?? "pro"),
+      addonId: addon?.id,
+      itemLabel: addon ? addon.name : `${plan.name} Plan`,
       currency: params.currency,
       baseAmount,
       discountPct: bestPct,
       appliedPromo,
       discountAmount,
       finalAmount,
+      finalUsd,
       paymentMethods:
         params.provider === "stripe"
           ? ["card", "apple_pay"]
           : ["qris", "va_bca", "va_mandiri", "gopay", "ovo", "dana"]
     };
+  }
+
+  completeCheckout(params: {
+    userId: string;
+    planId?: Exclude<PlanId, "free">;
+    addonId?: AddonId;
+    provider: "midtrans" | "xendit" | "stripe";
+    currency: "IDR" | "USD";
+    promoCode?: string;
+  }) {
+    const quote = this.calculateCheckout(params);
+    let user = this.users.find((u) => u.id === params.userId);
+    if (!user) {
+      user = {
+        id: params.userId,
+        name: params.userId,
+        email: `${params.userId}@velochart.io`,
+        plan: "free",
+        vip: false,
+        vipTier: "pro",
+        vipExpiresAt: null,
+        vipExpiryLabel: "30 Days",
+        trialTier: null,
+        trialExpiresAt: null,
+        discountPct: 0,
+        overrides: [],
+        reason: "Self-serve checkout"
+      };
+      this.users.push(user);
+    }
+
+    if (params.addonId && ADDON_CATALOG[params.addonId]) {
+      const addon = ADDON_CATALOG[params.addonId];
+      const expiresAt = new Date(Date.now() + addon.durationDays * 86400_000).toISOString();
+      user.overrides = [
+        ...user.overrides.filter((o) => o.featureKey !== addon.featureKey),
+        {
+          featureKey: addon.featureKey,
+          value: true,
+          reason: `${addon.shortLabel} (${params.provider})`,
+          expiresAt
+        }
+      ];
+    } else if (params.planId) {
+      user.plan = params.planId;
+      user.trialTier = null;
+      user.trialExpiresAt = null;
+    }
+
+    if (quote.appliedPromo) {
+      const promo = this.promos.find((p) => p.code === quote.appliedPromo);
+      if (promo) {
+        promo.redeemedCount += 1;
+        promo.attributedRevenueUsd = Number((promo.attributedRevenueUsd + quote.finalUsd).toFixed(2));
+      }
+    }
+
+    this.cacheVersion += 1;
+    this.addAudit(
+      "CHECKOUT_COMPLETED",
+      "user",
+      user.email,
+      `${quote.itemLabel} via ${params.provider} (${quote.currency} ${quote.finalAmount}${
+        quote.appliedPromo ? `, promo=${quote.appliedPromo}` : ""
+      })`
+    );
+    this.broadcast({
+      type: "entitlement.updated",
+      cacheVersion: this.cacheVersion,
+      userId: user.id,
+      timestamp: new Date().toISOString()
+    });
+
+    return {
+      ok: true,
+      quote,
+      resolved: this.resolveForUser(user.id)
+    };
+  }
+
+  startReverseTrial(userId: string, days = 7) {
+    let user = this.users.find((u) => u.id === userId);
+    if (!user) {
+      user = {
+        id: userId,
+        name: userId,
+        email: `${userId}@velochart.io`,
+        plan: "free",
+        vip: false,
+        vipTier: "pro",
+        vipExpiresAt: null,
+        vipExpiryLabel: "7 Days Trial",
+        trialTier: null,
+        trialExpiresAt: null,
+        discountPct: 0,
+        overrides: [],
+        reason: "7-Day Reverse Trial"
+      };
+      this.users.push(user);
+    }
+
+    const expiresAt = new Date(Date.now() + days * 86400_000).toISOString();
+    user.trialTier = "pro";
+    user.trialExpiresAt = expiresAt;
+    this.cacheVersion += 1;
+
+    this.addAudit(
+      "REVERSE_TRIAL_STARTED",
+      "user",
+      user.email,
+      `Started ${days}-day Pro Reverse Trial (expires ${expiresAt.slice(0, 10)})`
+    );
+    this.broadcast({
+      type: "entitlement.updated",
+      cacheVersion: this.cacheVersion,
+      userId: user.id,
+      timestamp: new Date().toISOString()
+    });
+
+    return {
+      ok: true,
+      trialTier: user.trialTier,
+      trialExpiresAt: user.trialExpiresAt,
+      resolved: this.resolveForUser(user.id)
+    };
+  }
+
+  getAffiliateSummary() {
+    const partners = this.promos
+      .filter((p) => Boolean(p.affiliateName) || p.commissionPct > 0)
+      .map((p) => ({
+        code: p.code,
+        affiliateName: p.affiliateName ?? "Partner",
+        affiliateEmail: p.affiliateEmail ?? "",
+        discountPct: p.discountValue,
+        commissionPct: p.commissionPct,
+        redeemedCount: p.redeemedCount,
+        attributedRevenueUsd: p.attributedRevenueUsd,
+        commissionDueUsd: Number(((p.attributedRevenueUsd * p.commissionPct) / 100).toFixed(2)),
+        isActive: p.isActive
+      }));
+    const totalRevenueUsd = Number(
+      partners.reduce((s, p) => s + p.attributedRevenueUsd, 0).toFixed(2)
+    );
+    const totalCommissionUsd = Number(
+      partners.reduce((s, p) => s + p.commissionDueUsd, 0).toFixed(2)
+    );
+    return { partners, totalRevenueUsd, totalCommissionUsd };
   }
 
   getOverview() {

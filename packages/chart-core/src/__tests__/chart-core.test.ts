@@ -65,4 +65,31 @@ describe("@velochart/chart-core", () => {
     expect(first).toBe(second); // same reference from ring cache
     expect(first.length).toBe(120);
   });
+
+  it("calculates Smart R:R Position Size for Crypto units and IDX 100-share lots", async () => {
+    const { calculatePositionSize } = await import("../drawings.js");
+    const cryptoPos = calculatePositionSize({
+      entryPrice: 97000,
+      slPrice: 96000,
+      tpPrice: 99000,
+      accountSize: 10_000,
+      riskPct: 1,
+      isIdxStock: false
+    });
+    expect(cryptoPos.riskAmount).toBe(100);
+    expect(cryptoPos.rrRatio).toBeCloseTo(2, 4);
+    expect(cryptoPos.rewardAmount).toBeCloseTo(200, 4);
+    expect(cryptoPos.units).toBeCloseTo(0.1, 4);
+
+    const idxPos = calculatePositionSize({
+      entryPrice: 10000,
+      slPrice: 9800,
+      tpPrice: 10600,
+      accountSize: 100_000_000,
+      riskPct: 1,
+      isIdxStock: true
+    });
+    expect(idxPos.rrRatio).toBeCloseTo(3, 4);
+    expect(idxPos.idxLots).toBe(50); // 1,000,000 risk / 200 per share = 5,000 shares = 50 lots
+  });
 });

@@ -67,14 +67,18 @@ CREATE TABLE IF NOT EXISTS user_entitlement_overrides (
 
 -- 4. Promo Codes & Personal Discounts
 CREATE TABLE IF NOT EXISTS promo_codes (
-  code            TEXT PRIMARY KEY,
-  discount_type   TEXT NOT NULL CHECK (discount_type IN ('percent', 'fixed_usd', 'fixed_idr')),
-  discount_value  NUMERIC(10,2) NOT NULL,
-  max_redemptions INTEGER,
-  redeemed_count  INTEGER NOT NULL DEFAULT 0,
-  target_plan_id  TEXT REFERENCES plans(id),
-  expires_at      TIMESTAMPTZ,
-  is_active       BOOLEAN NOT NULL DEFAULT TRUE
+  code                   TEXT PRIMARY KEY,
+  discount_type          TEXT NOT NULL CHECK (discount_type IN ('percent', 'fixed_usd', 'fixed_idr')),
+  discount_value         NUMERIC(10,2) NOT NULL,
+  max_redemptions        INTEGER,
+  redeemed_count         INTEGER NOT NULL DEFAULT 0,
+  target_plan_id         TEXT REFERENCES plans(id),
+  affiliate_name         TEXT,
+  affiliate_email        TEXT,
+  commission_pct         NUMERIC(5,2) NOT NULL DEFAULT 0,
+  attributed_revenue_usd NUMERIC(12,2) NOT NULL DEFAULT 0,
+  expires_at             TIMESTAMPTZ,
+  is_active              BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 CREATE TABLE IF NOT EXISTS user_discounts (

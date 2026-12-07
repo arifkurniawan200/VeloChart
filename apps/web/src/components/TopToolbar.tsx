@@ -3,15 +3,20 @@ import { Kbd } from "@velochart/ui";
 import {
   Activity,
   Bell,
+  Bookmark,
+  Camera,
   Code2,
+  FolderKanban,
   History,
   LayoutGrid,
   Radio,
   Search,
-  Settings2
+  Settings2,
+  Share2,
+  Sparkles
 } from "lucide-react";
 import { useState } from "react";
-import { ADMIN_APP_URL } from "../services/marketRuntime.js";
+import { ADMIN_APP_URL, capturePaneSnapshot } from "../services/marketRuntime.js";
 import { useTerminalStore, type GridLayout } from "../store/useTerminalStore.js";
 
 const TIMEFRAMES = [
@@ -49,6 +54,8 @@ export function TopToolbar() {
     liveStreamEnabled,
     binanceWsEnabled,
     syncOptions,
+    savedWorkspaces,
+    entitlements,
     setLayout,
     setTimeframeForFocusedPane,
     setChartType,
@@ -56,13 +63,47 @@ export function TopToolbar() {
     toggleBinanceWs,
     toggleReplay,
     toggleSyncOption,
+    applyWorkspaceTemplate,
+    saveCurrentWorkspace,
+    openUpgradeModal,
+    showToast,
     setModal
   } = useTerminalStore();
 
   const [showSyncMenu, setShowSyncMenu] = useState(false);
+  const [showWsMenu, setShowWsMenu] = useState(false);
+  const [wsName, setWsName] = useState("");
   const [customTfInput, setCustomTfInput] = useState("");
   const activeSymbol = paneSymbols[focusedPane] ?? "BTCUSDT";
   const activeTf = paneTimeframes[focusedPane] ?? "15m";
+
+  const handleSnapshot = () => {
+    const dataUrl = capturePaneSnapshot(focusedPane);
+    if (!dataUrl) {
+      showToast("Chart snapshot belum siap.");
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = `velochart-${activeSymbol}-${activeTf}.png`;
+    a.click();
+    showToast(`Snapshot ${activeSymbol} (${activeTf}) tersimpan!`);
+  };
+
+  const handleCopyShareLink = () => {
+    const payload = btoa(
+      JSON.stringify({
+        layout,
+        paneSymbols,
+        paneTimeframes,
+        activeIndicators
+      })
+    );
+    const url = `${window.location.origin}/?ws=${encodeURIComponent(payload)}`;
+    void navigator.clipboard?.writeText(url).catch(() => {});
+    showToast("Workspace Share Link disalin ke clipboard!");
+    setShowWsMenu(false);
+  };
 
   return (
     <header className="vc-scrollbar flex h-[46px] items-center justify-between gap-2 overflow-x-auto border-b border-white/10 bg-[#11151E] px-2.5">
@@ -210,9 +251,79 @@ export function TopToolbar() {
           ))}
         </div>
 
+        {/* Cloud Workspaces & Pro Templates */}
         <button
           type="button"
-          onClick={() => setShowSyncMenu((v) => !v)}
+          onClick={() => {
+            setShowWsMenu((v) => !v);
+            setShowSyncMenu(false);
+          }}
+          className="flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-[#171C28] px-2 py-1 text-[11px] font-semibold text-[#94A3B8] hover:text-[#F1F5F9]"
+        >
+          <FolderKanban className="h-3 w-3 text-emerald-400" />
+          <span>Templates</span>
+        </button>
+
+        {showWsMenu ? (
+          <div className="fixed top-12 right-56 z-50 w-64 space-y-2 rounded-xl border border-white/15 bg-[#11151E] p-3 text-xs shadow-2xl">
+            <div className="vc-mono text-[10px] uppercase text-[#64748B]">
+              Cloud Workspaces &amp; Pro Templates
+            </div>
+            <div className="space-y-1">
+              {savedWorkspaces.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => {
+                    applyWorkspaceTemplate(w);
+                    setShowWsMenu(false);
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-between rounded-md border border-white/5 bg-[#171C28] px-2.5 py-1.5 text-left hover:border-[#3B82F6]"
+                >
+                  <span className="truncate font-semibold text-[#F1F5F9]">{w.name}</span>
+                  <span className="vc-mono text-[10px] text-blue-300">{w.layout}</span>
+                </button>
+              ))}
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveCurrentWorkspace(wsName);
+                setWsName("");
+              }}
+              className="flex gap-1"
+            >
+              <input
+                type="text"
+                value={wsName}
+                onChange={(e) => setWsName(e.target.value)}
+                placeholder="Save current setup…"
+                className="min-w-0 flex-1 rounded border border-white/15 bg-[#0B0E14] px-2 py-1 text-[11px]"
+              />
+              <button
+                type="submit"
+                className="cursor-pointer rounded bg-[#3B82F6] px-2 py-1 text-[11px] font-bold text-white"
+              >
+                <Bookmark className="h-3 w-3" />
+              </button>
+            </form>
+            <button
+              type="button"
+              onClick={handleCopyShareLink}
+              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/15 py-1.5 font-semibold text-emerald-300 hover:brightness-110"
+            >
+              <Share2 className="h-3 w-3" />
+              <span>Copy Shareable Workspace Link</span>
+            </button>
+          </div>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={() => {
+            setShowSyncMenu((v) => !v);
+            setShowWsMenu(false);
+          }}
           className="flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-[#171C28] px-2 py-1 text-[11px] font-semibold text-[#94A3B8] hover:text-[#F1F5F9]"
         >
           <Settings2 className="h-3 w-3" />
@@ -220,7 +331,7 @@ export function TopToolbar() {
         </button>
 
         {showSyncMenu ? (
-          <div className="absolute top-10 right-24 z-50 w-48 rounded-lg border border-white/15 bg-[#11151E] p-2 shadow-2xl">
+          <div className="fixed top-12 right-36 z-50 w-48 rounded-lg border border-white/15 bg-[#11151E] p-2 shadow-2xl">
             <div className="vc-mono mb-1.5 text-[10px] uppercase text-[#64748B]">
               Multi-Chart Sync
             </div>
@@ -247,6 +358,16 @@ export function TopToolbar() {
             ))}
           </div>
         ) : null}
+
+        <button
+          type="button"
+          onClick={handleSnapshot}
+          title="Download Branded Chart Snapshot PNG (Ctrl+Shift+S)"
+          className="flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-[#171C28] px-2 py-1 text-[11px] font-semibold text-[#94A3B8] hover:border-[#3B82F6] hover:text-[#F1F5F9]"
+        >
+          <Camera className="h-3.5 w-3.5" />
+          <span className="hidden xl:inline">Snap</span>
+        </button>
 
         <div className="mx-0.5 h-5 w-px bg-white/10" />
 
@@ -282,6 +403,22 @@ export function TopToolbar() {
           <Radio className="h-3 w-3" />
           <span>{binanceWsEnabled ? "Binance WS" : "Sim WS"}</span>
         </button>
+
+        {entitlements.effectivePlan === "free" ? (
+          <button
+            type="button"
+            onClick={() =>
+              openUpgradeModal(
+                null,
+                "Coba Pro gratis 7 hari atau langsung aktifkan via Midtrans QRIS!"
+              )
+            }
+            className="flex cursor-pointer items-center gap-1 rounded-md bg-[#3B82F6] px-2.5 py-1 text-xs font-bold text-white hover:brightness-110"
+          >
+            <Sparkles className="h-3 w-3" />
+            <span>Upgrade / Trial</span>
+          </button>
+        ) : null}
 
         <a
           href={ADMIN_APP_URL}

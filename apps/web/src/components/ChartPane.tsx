@@ -1,14 +1,21 @@
 import {
   ChartController,
   formatSymbolPrice,
+  getSymbolInfo,
   renderDrawingsOverlay,
   snapPriceToCandleMagnet,
   type DrawingPoint,
   type DrawingToolType
 } from "@velochart/chart-core";
 import { INDICATOR_CATALOG } from "@velochart/indicators-wasm";
+import { ExternalLink, HardDriveDownload } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
-import { chartSyncBus, marketFeed } from "../services/marketRuntime.js";
+import { detachChartToMonitor, downloadOfflineReplayPack } from "../services/desktopBridge.js";
+import {
+  chartSyncBus,
+  marketFeed,
+  registerPaneSnapshot
+} from "../services/marketRuntime.js";
 import { useTerminalStore } from "../store/useTerminalStore.js";
 
 const TWO_POINT_TOOLS: Set<DrawingToolType> = new Set([
@@ -36,6 +43,7 @@ export function ChartPane({ paneIndex }: { paneIndex: number }) {
   const timeframe = useTerminalStore((s) => s.paneTimeframes[paneIndex] ?? "15m");
   const chartType = useTerminalStore((s) => s.chartType);
   const activeIndicators = useTerminalStore((s) => s.activeIndicators);
+  const strategyMarkers = useTerminalStore((s) => s.strategyMarkers);
   const focusedPane = useTerminalStore((s) => s.focusedPane);
   const drawingTool = useTerminalStore((s) => s.drawingTool);
   const magnetMode = useTerminalStore((s) => s.magnetMode);
@@ -43,9 +51,18 @@ export function ChartPane({ paneIndex }: { paneIndex: number }) {
   const syncCrosshair = useTerminalStore((s) => s.syncOptions.syncCrosshair);
   const replayActive = useTerminalStore((s) => s.replayActive);
   const replayCursor = useTerminalStore((s) => s.replayCursor);
+  const entitlements = useTerminalStore((s) => s.entitlements);
 
   const setFocusedPane = useTerminalStore((s) => s.setFocusedPane);
   const addDrawing = useTerminalStore((s) => s.addDrawing);
+  const openUpgradeModal = useTerminalStore((s) => s.openUpgradeModal);
+  const showToast = useTerminalStore((s) => s.showToast);
+
+  const symInfo = getSymbolInfo(symbol);
+  const needsLiveAddon = symInfo.requiresRealtimeEntitlement;
+  const hasRealtimeFeed = needsLiveAddon
+    ? Boolean(entitlements.entitlements[needsLiveAddon])
+    : true;
 
   const redrawOverlay = useCallback(() => {
     const canvas = overlayRef.current;
@@ -89,7 +106,6 @@ export function ChartPane({ paneIndex }: { paneIndex: number }) {
     const ctrl = new ChartController({
       container: el,
       onHudUpdate: (snap) => {
-        // Direct DOM mutation — ZERO React re-renders per tick or crosshair hover!
         if (!hudRef.current) return;
         const b = snap.bar;
         const bull = b.close >= b.open;
@@ -144,7 +160,19 @@ export function ChartPane({ paneIndex }: { paneIndex: number }) {
     };
   }, [paneIndex, redrawOverlay]);
 
-  // Load history & subscribe live tick feed when symbol or timeframe changes
+  useEffect(() => {
+    return registerPaneSnapshot(paneIndex, () => {
+      const state = useTerminalStore.getState();
+      return (
+        controllerRef.current?.captureBrandedSnapshot(
+          overlayRef.current,
+          state.paneSymbols[paneIndex] ?? "BTCUSDT",
+          state.paneTimeframes[paneIndex] ?? "15m"
+        ) ?? null
+      );
+    });
+  }, [paneIndex]);
+
   useEffect(() => {
     const ctrl = controllerRef.current;
     if (!ctrl) return;
@@ -172,6 +200,12 @@ export function ChartPane({ paneIndex }: { paneIndex: number }) {
     controllerRef.current?.setIndicators(activeIndicators);
     redrawOverlay();
   }, [activeIndicators, redrawOverlay]);
+
+  useEffect(() => {
+    if (paneIndex === 0) {
+      controllerRef.current?.setStrategyMarkers(strategyMarkers);
+    }
+  }, [paneIndex, strategyMarkers]);
 
   useEffect(() => {
     const ctrl = controllerRef.current;
@@ -209,16 +243,37 @@ export function ChartPane({ paneIndex }: { paneIndex: number }) {
     const pt: DrawingPoint = { time, price: snappedPrice };
 
     if (!TWO_POINT_TOOLS.has(drawingTool)) {
+      const riskCfg = useTerminalStore.getState().riskConfig;
+      const isLong = drawingTool === "long_rr";
+      const slPct = 0.015;
+      const tpPct = slPct * riskCfg.rrMultiple;
+      const slPrice = isLong ? snappedPrice * (1 - slPct) : snappedPrice * (1 + slPct);
+      const tpPrice = isLong ? snappedPrice * (1 + tpPct) : snappedPrice * (1 - tpPct);
+      const isRr = drawingTool === "long_rr" || drawingTool === "short_rr";
+
       addDrawing(symbol, {
         id: `drw_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         symbol,
         type: drawingTool,
-        label: `${drawingTool.toUpperCase()} @ ${formatSymbolPrice(symbol, snappedPrice)}`,
+        label: isRr
+          ? `${isLong ? "LONG" : "SHORT"} R:R ${riskCfg.rrMultiple} (${riskCfg.riskPct}% risk)`
+          : `${drawingTool.toUpperCase()} @ ${formatSymbolPrice(symbol, snappedPrice)}`,
         color: drawingTool === "hline" ? "#3B82F6" : "#10B981",
         visible: true,
         locked: false,
         p1: pt,
-        text: drawingTool === "callout" ? "Key Level" : undefined
+        text: drawingTool === "callout" ? "Key Level" : undefined,
+        ...(isRr
+          ? {
+              rrConfig: {
+                accountSize: riskCfg.accountSize,
+                riskPct: riskCfg.riskPct,
+                slPrice,
+                tpPrice,
+                isIdxStock: symInfo.market === "IDX"
+              }
+            }
+          : {})
       });
       pendingPointRef.current = null;
       redrawOverlay();
@@ -257,6 +312,32 @@ export function ChartPane({ paneIndex }: { paneIndex: number }) {
     }
   };
 
+  const handleDetach = async () => {
+    if (!entitlements.entitlements.desktop_multi_monitor) {
+      openUpgradeModal(
+        "desktop_multi_monitor",
+        "Detach chart ke monitor ke-2/3 tersedia di paket Pro & Elite."
+      );
+      return;
+    }
+    const res = await detachChartToMonitor(symbol, timeframe);
+    showToast(
+      res.mode === "tauri"
+        ? `Detached ${symbol} ke window monitor baru (${res.label})`
+        : `Opened ${symbol} di floating browser window`
+    );
+  };
+
+  const handleOfflineCache = async () => {
+    const bars = marketFeed.getHistory(symbol, timeframe, 240);
+    const res = await downloadOfflineReplayPack(symbol, timeframe, bars);
+    showToast(
+      `Cached ${res.count} bar ${symbol} (${timeframe}) ke ${
+        res.mode === "sqlite" ? "Tauri SQLite lokal" : "Offline Replay Cache"
+      }`
+    );
+  };
+
   return (
     <div
       onMouseDown={() => setFocusedPane(paneIndex)}
@@ -266,8 +347,54 @@ export function ChartPane({ paneIndex }: { paneIndex: number }) {
     >
       <div
         ref={hudRef}
-        className="pointer-events-none absolute top-2 right-16 left-2.5 z-10 flex flex-wrap items-center gap-2.5 text-xs"
+        className="pointer-events-none absolute top-2 right-44 left-2.5 z-10 flex flex-wrap items-center gap-2.5 text-xs"
       />
+
+      {/* Top-Right Feed Live Badge + Desktop Detach/Offline Actions */}
+      <div className="absolute top-2 right-16 z-30 flex items-center gap-1">
+        {needsLiveAddon ? (
+          hasRealtimeFeed ? (
+            <span className="vc-mono rounded border border-emerald-500/35 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+              LIVE {symInfo.market}
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                openUpgradeModal(
+                  needsLiveAddon,
+                  `Data ${symbol} saat ini tertunda 15 menit. Aktifkan ${
+                    symInfo.market === "IDX" ? "IDX Live Pass (Rp79rb)" : "US Live Pass (Rp109rb)"
+                  } atau Elite untuk harga real-time.`,
+                  symInfo.market === "IDX" ? "idx_live_pass" : "us_live_pass"
+                )
+              }
+              className="vc-mono cursor-pointer rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 hover:bg-amber-500/30"
+            >
+              DELAYED 15m · Unlock Live →
+            </button>
+          )
+        ) : null}
+
+        <button
+          type="button"
+          onClick={() => void handleOfflineCache()}
+          title="Download Offline Replay Pack (SQLite / Local Cache)"
+          className="cursor-pointer rounded border border-white/10 bg-[#11151E]/90 p-1 text-[#94A3B8] hover:border-[#3B82F6] hover:text-[#F1F5F9]"
+        >
+          <HardDriveDownload className="h-3 w-3" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleDetach()}
+          title="Detach Pane to Multi-Monitor Window"
+          className="cursor-pointer rounded border border-white/10 bg-[#11151E]/90 p-1 text-[#94A3B8] hover:border-[#3B82F6] hover:text-[#F1F5F9]"
+        >
+          <ExternalLink className="h-3 w-3" />
+        </button>
+      </div>
+
       <div ref={containerRef} className="h-full w-full" />
       <canvas
         ref={overlayRef}
