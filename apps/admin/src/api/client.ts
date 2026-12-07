@@ -12,11 +12,13 @@ import {
   type UserSubscriptionRecord
 } from "@velochart/entitlements";
 
-export const CORE_API_URL =
-  import.meta.env.VITE_CORE_API_URL || "http://localhost:4000";
+export const CORE_API_URL = (
+  import.meta.env.VITE_CORE_API_URL || "http://localhost:4000"
+).replace(/\/+$/, "");
 
-export const TERMINAL_APP_URL =
-  import.meta.env.VITE_WEB_URL || "http://localhost:5173";
+export const TERMINAL_APP_URL = (
+  import.meta.env.VITE_WEB_URL || "http://localhost:5173"
+).replace(/\/+$/, "");
 
 export interface AdminUserRecord {
   id: string;

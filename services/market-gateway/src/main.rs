@@ -38,7 +38,9 @@ async fn main() {
         }
     });
 
-    let port = std::env::var("MARKET_GATEWAY_PORT").unwrap_or_else(|_| "4100".to_string());
+    let port = std::env::var("PORT")
+        .or_else(|_| std::env::var("MARKET_GATEWAY_PORT"))
+        .unwrap_or_else(|_| "4100".to_string());
     let addr = format!("0.0.0.0:{port}");
     let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
     tracing::info!("VeloChart Market Gateway listening on http://{addr}");

@@ -91,7 +91,25 @@ const CheckoutSchema = z.object({
 export function createCoreApp(store = new CoreApiStore()) {
   const app = new Hono();
 
-  app.use("*", cors());
+  const rawCorsOrigins = process.env.CORS_ORIGINS?.trim();
+  const allowedOrigins =
+    rawCorsOrigins && rawCorsOrigins !== "*"
+      ? rawCorsOrigins
+          .split(",")
+          .map((s) => s.trim().replace(/\/+$/, ""))
+          .filter(Boolean)
+      : null;
+
+  app.use(
+    "*",
+    cors({
+      origin: (origin) => {
+        if (!allowedOrigins) return "*";
+        const normalized = origin.replace(/\/+$/, "");
+        return allowedOrigins.includes(normalized) ? origin : "";
+      }
+    })
+  );
 
   app.get("/health", (c) =>
     c.json({
@@ -104,6 +122,8 @@ export function createCoreApp(store = new CoreApiStore()) {
 
   // Real-time SSE stream (< 2s Entitlement Sync)
   app.get("/api/entitlements/stream", (c) => {
+    c.header("Cache-Control", "no-cache, no-transform");
+    c.header("X-Accel-Buffering", "no");
     return streamSSE(c, async (stream) => {
       let open = true;
       await stream.writeSSE({

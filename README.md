@@ -102,4 +102,5 @@ Baca dokumentasi lengkap dan terstruktur di folder [`docs/`](./docs/README.md):
 6. [06 · Skema Database (PostgreSQL + TimescaleDB), Redis & Kontrak API](./docs/06-database-and-api.md)
 7. [07 · Struktur Monorepo, Runbook Lokal & Panduan Kontributor](./docs/07-monorepo-and-development.md)
 8. [08 · Roadmap Eksekusi & Status Implementasi](./docs/08-roadmap-and-status.md)
+9. [09 · Panduan Deploy 100% Gratis (Cloudflare Pages + Render Free)](./docs/09-free-deployment-guide.md)
 - **Arsip Blueprint Asli:** [PRD.md](./docs/reference/PRD.md) · [TECH-STACK-ARCHITECTURE.md](./docs/reference/TECH-STACK-ARCHITECTURE.md)

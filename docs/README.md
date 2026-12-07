@@ -16,6 +16,7 @@ Selamat datang di dokumentasi teknis & produk lengkap untuk **VeloChart** — te
 | [06 · Skema Database & Kontrak API](./06-database-and-api.md) | Diagram ER 10 tabel PostgreSQL + TimescaleDB hypertable, kunci Redis, endpoint REST Core API, protokol WebSocket Gateway (JSON/MessagePack), dan payload Webhook | Backend, Fullstack, Integrator |
 | [07 · Struktur Monorepo & Panduan Development](./07-monorepo-and-development.md) | Struktur folder lengkap, variabel lingkungan `.env`, cara menjalankan Web/Admin/API/Rust/Docker/Desktop, testing, dan panduan menambah indikator/flag baru | Developer, DevOps |
 | [08 · Roadmap Eksekusi & Status Implementasi](./08-roadmap-and-status.md) | Roadmap Phase 1–4 beserta status aktual seluruh modul di repository ini | Semua Tim |
+| [09 · Panduan Deploy 100% Gratis (Opsi 1)](./09-free-deployment-guide.md) | Deploy Rp 0 tanpa kartu kredit ke **Cloudflare Pages** (`web`/`admin`) + **Render Free** (`render.yaml`) + GitHub Actions CI | Founder, DevOps |
 
 ---
 

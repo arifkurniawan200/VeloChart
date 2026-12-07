@@ -39,4 +39,4 @@ Seluruh komponen berikut telah dikompilasi dan diuji pada lingkungan eksekusi:
 
 ---
 
-**Sebelumnya:** [07 · Struktur Monorepo & Development](./07-monorepo-and-development.md) · **Kembali ke:** [Pusat Dokumentasi](./README.md)
+**Sebelumnya:** [07 · Struktur Monorepo & Development](./07-monorepo-and-development.md) · **Selanjutnya:** [09 · Panduan Deploy 100% Gratis (Opsi 1)](./09-free-deployment-guide.md) → · **Kembali ke:** [Pusat Dokumentasi](./README.md)
